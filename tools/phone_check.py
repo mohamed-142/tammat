@@ -2,6 +2,7 @@
 """Tries the built file on an Android phone or emulator, the way a person would. Usage: phone_check.py tammat.apk SCREENS_DIR
 Needs adb. Stops at the first step that does not work; screenshots are kept either way."""
 import os, re, subprocess, sys, time
+import xml.etree.ElementTree as ET
 APK, OUT = sys.argv[1], sys.argv[2]
 APP = 'app.tammat.habits.test'
 os.makedirs(OUT, exist_ok=True)
@@ -18,12 +19,16 @@ def shot(name):
 def screen():
     sh('uiautomator dump /sdcard/ui.xml', ok=False)
     return sh('cat /sdcard/ui.xml', ok=False)
-def find(text, wait=20, only='<node'):
+def nodes(xml):
+    try: return list(ET.fromstring(xml).iter('node'))
+    except ET.ParseError: return []
+def find(text, wait=20, only={}):
     end = time.time() + wait; looks = 0
     while True:
-        for n in re.findall(r'<node [^>]*>', screen()):
-            if only in n and any(re.search(text, re.search(k + r'="([^"]*)"', n).group(1)) for k in (' text', 'content-desc')):
-                x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', n).groups())
+        for n in nodes(screen()):
+            b = re.match(r'\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]', n.get('bounds', ''))
+            if b and all(n.get(k) == v for k, v in only.items()) and any(re.search(text, n.get(k, '')) for k in ('text', 'content-desc')):
+                x1, y1, x2, y2 = map(int, b.groups())
                 if x2 > x1 and y2 - y1 > 8 and y1 > 0: return (x1 + x2) // 2, (y1 + y2) // 2
         if time.time() > end: shot('stuck'); print(screen()[:6000]); raise SystemExit('Not on the screen: ' + text)
         looks += 1
@@ -33,7 +38,7 @@ def find(text, wait=20, only='<node'):
             x1, y1, x2, y2 = map(int, re.search(r'aerr_wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', ui).groups()); sh('input tap %d %d' % ((x1 + x2) // 2, (y1 + y2) // 2)); end += 15
         if looks > 2 and wait <= 20: sh('input swipe 500 1300 500 900 400') # further down the page
         time.sleep(1)
-def tap(text, wait=20, only='<node'):
+def tap(text, wait=20, only={}):
     x, y = find(text, wait, only); sh('input tap %d %d' % (x, y)); time.sleep(1); print('tapped', text, flush=True)
 def start(): sh('am start -W -n %s/app.tammat.habits.MainActivity' % APP)
 def opened():
@@ -71,6 +76,7 @@ if 'Walk 20' in screen(): raise SystemExit('The swipe did not open yesterday')
 sh('input swipe 850 1500 250 1500 250'); time.sleep(2); find('Walk 20|مشي ٢٠'); print('Swiping between days works')
 for t in ['Progress|التقدّم', 'Habits|العادات']: tap('^\\s*(%s)\\s*$' % t); shot(t.split('|')[0].lower())
 tap('Settings|الإعدادات'); shot('settings')
+open('phone-basics-ok', 'w').close() # reminders, saving and the main screens work: the file is good enough to try
 # ---- a habit's own reminder with the app closed, the way people close it
 def shown(title): return title in sh('dumpsys notification --noredact | grep "android.title"', ok=False)
 def swipe_away():
@@ -97,12 +103,11 @@ sh('am force-stop ' + APP); opened(); swipe_away()
 sh('su root am broadcast -a android.intent.action.BOOT_COMPLETED -p ' + APP, ok=False); time.sleep(2)
 comes('Walk 20', tomorrow(2), '0459', 'after-restart')
 opened()
-open('phone-basics-ok', 'w').close() # reminders, saving and the main screens work: the file is good enough to try
 # the prayer city from the phone's location (a stand-in for the network provider says Alexandria)
 sh('appops set com.android.shell android:mock_location allow', ok=False)
 where = 'cmd location providers set-test-provider-location network --location 31.2,29.92 --accuracy 500'
 print(sh('cmd location providers add-test-provider network; cmd location providers set-test-provider-enabled network true; ' + where, ok=False))
-tap('^Prayer times$|^مواقيت الصلاة$', only='checkable="true"'); tap('Use my (current )?location|استخدم موقعي'); time.sleep(2); shot('location-permission')
+tap('^Prayer times$|^مواقيت الصلاة$', only={'checkable': 'true'}); tap('Use my (current )?location|استخدم موقعي'); time.sleep(2); shot('location-permission')
 tap('While using the app|أثناء استخدام التطبيق')
 for _ in range(3): sh(where, ok=False); time.sleep(1)
 shot('location'); tap('^Prayer time settings|^إعدادات المواقيت'); find('Alexandria|الإسكندرية'); shot('prayer-times'); sh('input keyevent KEYCODE_BACK'); time.sleep(1)
@@ -110,11 +115,11 @@ shot('location'); tap('^Prayer time settings|^إعدادات المواقيت');
 sh('locksettings set-pin 1234')
 def pin():
     time.sleep(2); sh('input text 1234'); time.sleep(1); sh('input keyevent KEYCODE_ENTER'); time.sleep(3)
-sh('input swipe 500 700 500 2000 200'); time.sleep(1); tap('Lock app|قفل التطبيق', only='checkable="true"'); pin()
+sh('input swipe 500 700 500 2000 200'); time.sleep(1); tap('Lock app|قفل التطبيق', only={'checkable': 'true'}); pin()
 sh('am force-stop ' + APP); start(); time.sleep(6)
 if 'Your habits today' in screen(): raise SystemExit('The app opened without the lock')
 pin(); find('Your habits today|عاداتك اليوم'); print('The lock works')
-tap('Settings|الإعدادات'); tap('Lock app|قفل التطبيق', only='checkable="true"'); pin(); sh('locksettings clear --old 1234', ok=False)
+tap('Settings|الإعدادات'); tap('Lock app|قفل التطبيق', only={'checkable': 'true'}); pin(); sh('locksettings clear --old 1234', ok=False)
 tap('Backup and restore|النسخ الاحتياطي'); tap('Create backup now|إنشاء نسخة'); time.sleep(2); shot('backup')
 files = sh('ls /sdcard/Documents/Tammat', ok=False); print(files)
 if 'tammat-' not in files: raise SystemExit('The backup file is not in Documents/Tammat')
