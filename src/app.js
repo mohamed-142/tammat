@@ -258,7 +258,7 @@ export class Component extends Base {
       prGrid: KEYS.map((k, i) => { const nx = k === nextK; return { n: X.names[i], t: this.prClock(PT[k]), bg: nx ? 'var(--soft)' : 'var(--bg)', nf: nx ? 'var(--acc)' : 'var(--mut)', fw: nx ? 600 : 400 }; }),
       prByGps: s.prSrc === 'gps', prTravelSwBg: swOn ? 'var(--acc)' : 'var(--bd)', prTravelKnob: swOn ? 'auto' : '3px', prTravelKnobE: swOn ? '3px' : 'auto', prTravelOn: swOn ? 'true' : 'false', prTravelToggle: () => set({ prTravel: !swOn }),
       prWhereOpen: !!s.prWhere, prPickCity: () => set({ prWhere: false, prCityScr: true, prQ: '' }),
-      prUseGps: () => { if (this._loc) return; this._loc = true; toast(this.L('نحدّد موقعك…', 'Finding your location…'), 'pray');
+      prUseGps: () => { if (this._loc) return; this._loc = true; const wait = () => { if (!this._loc) return; toast(this.L('نحدّد موقعك…', 'Finding your location…'), 'pray'); setTimeout(wait, 1500); }; wait();
         locate(true).then((at) => { this._loc = false; pickCity(nearestPlace(at.lat, at.lng).id, 'gps', at); }, (e) => { this._loc = false; set({ prWhere: false, prCityScr: true, prQ: '' });
           toast(e && e.message === 'denied' ? this.L('لم يُسمح بالموقع. اختر مدينتك من القائمة.', 'Location isn’t allowed. Choose your city from the list.') : this.L('تعذّر تحديد الموقع. اختر مدينتك من القائمة.', 'Couldn’t find your location. Choose your city from the list.'), 'remove'); }); },
       prTrOpen: !!s.prTr, prTrBody: X.trB1 + this.prCName(trTo) + X.trB2, prTrSub: auto ? X.trS + this.prMName(trTo.m) : '', prTrSubOn: auto && trTo.m !== c.m, prTrSubOff: !(auto && trTo.m !== c.m),

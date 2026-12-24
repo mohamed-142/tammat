@@ -57,10 +57,23 @@ sh('am force-stop ' + APP); start(); time.sleep(5); find('Done today|أنجزت�
 for t in ['Progress|التقدّم', 'Habits|العادات']: tap('^\\s*(%s)\\s*$' % t); shot(t.split('|')[0].lower())
 tap('Settings|الإعدادات'); shot('settings')
 open('phone-basics-ok', 'w').close() # reminders, saving and the main screens work: the file is good enough to try
-# the prayer city from the phone's location (the emulator says it is in Alexandria)
-sh('am start -a android.intent.action.MAIN -c android.intent.category.HOME', ok=False); adb('emu', 'geo', 'fix', '29.92', '31.2', ok=False); start(); time.sleep(2)
+# the prayer city from the phone's location (a stand-in for the network provider says Alexandria)
+sh('appops set com.android.shell android:mock_location allow', ok=False)
+where = 'cmd location providers set-test-provider-location network --location 31.2,29.92 --accuracy 500'
+print(sh('cmd location providers add-test-provider network; cmd location providers set-test-provider-enabled network true; ' + where, ok=False))
 tap('^Prayer times$|^مواقيت الصلاة$', only='checkable="true"'); tap('Use my (current )?location|استخدم موقعي'); time.sleep(2); shot('location-permission')
-tap('While using the app|أثناء استخدام التطبيق'); time.sleep(8); shot('location')
+tap('While using the app|أثناء استخدام التطبيق')
+for _ in range(3): sh(where, ok=False); time.sleep(1)
+shot('location'); tap('^Prayer settings$|^Prayer time settings$|^إعدادات المواقيت$'); find('Alexandria|الإسكندرية'); shot('prayer-times'); sh('input keyevent KEYCODE_BACK'); time.sleep(1)
+# the app lock, with a PIN on the phone
+sh('locksettings set-pin 1234')
+def pin():
+    time.sleep(2); sh('input text 1234'); time.sleep(1); sh('input keyevent KEYCODE_ENTER'); time.sleep(3)
+sh('input swipe 500 700 500 2000 200'); time.sleep(1); tap('Lock app|قفل التطبيق', only='checkable="true"'); pin()
+sh('am force-stop ' + APP); start(); time.sleep(4)
+if 'Your habits today' in screen(): raise SystemExit('The app opened without the lock')
+pin(); find('Your habits today|عاداتك اليوم'); print('The lock works')
+tap('Settings|الإعدادات'); tap('Lock app|قفل التطبيق', only='checkable="true"'); pin(); sh('locksettings clear --old 1234', ok=False)
 tap('Backup and restore|النسخ الاحتياطي'); tap('Create backup now|إنشاء نسخة'); time.sleep(2); shot('backup')
 files = sh('ls /sdcard/Documents/Tammat', ok=False); print(files)
 if 'tammat-' not in files: raise SystemExit('The backup file is not in Documents/Tammat')
