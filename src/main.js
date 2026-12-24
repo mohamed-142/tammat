@@ -2,7 +2,7 @@ import './fonts.css';
 import './app.css';
 import { h, render } from 'preact';
 import { SAVED, cleanHabit, dayNum, isoToNum, numToIso } from './base.js';
-import { isNative, leaveApp, load, locate, notifyAllowed, onBackButton, onMarked, save, saveFile, setBars, setPrivate, setReminders, takeMarks, unlock } from './platform.js';
+import { isNative, isYearApp, leaveApp, load, locate, notifyAllowed, onBackButton, onMarked, save, saveFile, setBars, setPrivate, setReminders, takeMarks, unlock } from './platform.js';
 import { nearestPlace } from './places.js';
 import { applyMarks, planReminders } from './reminders.js';
 
@@ -66,7 +66,8 @@ async function lookAround() {
 }
 
 async function readSaved() {
-  const [data, bks] = await Promise.all([load('data'), load('bks')]);
+  let [data, bks] = await Promise.all([load('data'), load('bks')]);
+  if (!(data && data.onb) && await isYearApp) data = (await import('./sample.js')).sampleYear(new Date(), phoneLang());
   if (!data) return { bks: bks || [] };
   const today = numToIso(dayNum(new Date())), habits = (data.habits || []).map((x) => cleanHabit(x, today)).filter(Boolean), ids = new Set(habits.map((x) => x.id));
   // the record of a deleted habit goes once the chance to undo has passed

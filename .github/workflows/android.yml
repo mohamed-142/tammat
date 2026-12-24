@@ -49,8 +49,9 @@ jobs:
           npm ci
           npm test
           npm run sync
-          cd android && ./gradlew --no-daemon assemblePreview
+          cd android && ./gradlew --no-daemon assemblePreview assembleYear
           cp app/build/outputs/apk/preview/app-preview.apk "$RUNNER_TEMP/tammat.apk"
+          cp app/build/outputs/apk/year/app-year.apk "$RUNNER_TEMP/tammat-year.apk"
           $ANDROID_HOME/build-tools/36.0.0/aapt2 dump badging "$RUNNER_TEMP/tammat.apk" | grep -E "^package|uses-permission|application-label:|targetSdk"
           ls -l "$RUNNER_TEMP/tammat.apk"
 
@@ -85,4 +86,4 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           V=$(node -p "require('./package.json').version")
-          gh release create "test-$V-$GITHUB_RUN_NUMBER" "$RUNNER_TEMP/tammat.apk" --prerelease --target "$GITHUB_SHA" --title "Tammat $V, test build $GITHUB_RUN_NUMBER" --notes "Test build for trying the app on an Android phone."
+          gh release create "test-$V-$GITHUB_RUN_NUMBER" "$RUNNER_TEMP/tammat.apk" "$RUNNER_TEMP/tammat-year.apk" --prerelease --target "$GITHUB_SHA" --title "Tammat $V, test build $GITHUB_RUN_NUMBER" --notes "Test build for trying the app on an Android phone."

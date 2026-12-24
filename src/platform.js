@@ -4,6 +4,9 @@ import { Capacitor, SystemBars, SystemBarsStyle, registerPlugin } from '@capacit
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 
 export const isNative = Capacitor.isNativePlatform();
+// The separate test app that opens with a made-up year; in a browser, ?year shows the same.
+export const isYearApp = isNative ? NativeApp.getInfo().then((i) => i.id.endsWith('.year'), () => false) : Promise.resolve(location.search === '?year');
+const folder = async () => ((await isYearApp) ? 'Tammat-year' : 'Tammat');
 
 // ---- storage: one small IndexedDB store of named records
 let db;
@@ -27,7 +30,7 @@ export async function save(records) {
 export async function saveFile(name, text, quiet) {
   if (isNative) {
     if (quiet && (await Filesystem.checkPermissions()).publicStorage !== 'granted') throw new Error('no permission yet');
-    await Filesystem.writeFile({ path: 'Tammat/' + name, data: text, directory: Directory.Documents, encoding: Encoding.UTF8, recursive: true });
+    await Filesystem.writeFile({ path: (await folder()) + '/' + name, data: text, directory: Directory.Documents, encoding: Encoding.UTF8, recursive: true });
     if (quiet) await dropOldCopies();
     return 'documents';
   }
@@ -40,9 +43,9 @@ export async function saveFile(name, text, quiet) {
 
 // The weekly copies are kept for the last ten weeks. Files the person saved are never touched.
 async function dropOldCopies() {
-  const { files } = await Filesystem.readdir({ path: 'Tammat', directory: Directory.Documents });
+  const { files } = await Filesystem.readdir({ path: await folder(), directory: Directory.Documents });
   const old = files.map((f) => f.name).filter((n) => /^tammat-auto-\d{4}-\d\d-\d\d\.json$/.test(n)).sort().slice(0, -10);
-  for (const n of old) await Filesystem.deleteFile({ path: 'Tammat/' + n, directory: Directory.Documents });
+  for (const n of old) await Filesystem.deleteFile({ path: (await folder()) + '/' + n, directory: Directory.Documents });
 }
 
 // Opens a habit's link outside the app. Only web links are allowed.

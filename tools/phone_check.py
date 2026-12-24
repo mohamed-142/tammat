@@ -126,6 +126,14 @@ tap('Settings|الإعدادات'); tap('Lock app|قفل التطبيق', only={
 files = sh('ls /sdcard/Documents/Tammat', ok=False); print(files)
 if 'tammat-' not in files: raise SystemExit('The backup file is not in Documents/Tammat')
 sh('input keyevent KEYCODE_BACK'); sh('input keyevent KEYCODE_BACK'); time.sleep(1); shot('back')
+# the separate app with a made-up year, beside this one
+year_apk = APK.replace('tammat.apk', 'tammat-year.apk')
+if os.path.exists(year_apk):
+    adb('install', '-r', year_apk); sh('am start -W -n app.tammat.habits.year/app.tammat.habits.MainActivity'); time.sleep(8)
+    find('Drink water|شرب الماء', 40); shot('year-today'); tap('^\\s*(Progress|التقدّم)\\s*$'); time.sleep(2); shot('year-progress')
+    opened(); time.sleep(2); ui = screen(); shot('own-habits-after-year')
+    if 'New habit' not in ui or 'Drink water' in ui: raise SystemExit('The year app changed the habits of the other app')
+    print('The year app opens full, and the other app keeps its own habits')
 crash = sh('logcat -d -b crash', ok=False).strip(); print(crash[-3000:])
 errors = [l for l in sh('logcat -d', ok=False).split('\n') if 'Capacitor/Console' in l and ' E ' in l]; print('\n'.join(errors[:20]))
 if 'tammat' in crash or errors: raise SystemExit('The app reported errors')

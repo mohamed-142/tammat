@@ -52,6 +52,13 @@ android {
             applicationIdSuffix '.test'
             if (keyFile) signingConfig signingConfigs.preview
         }
+        // The same app under another name, which opens with a made-up year (src/sample.js). It sits beside the others and shares nothing with them.
+        year {
+            initWith release
+            matchingFallbacks = ['release']
+            applicationIdSuffix '.year'
+            if (keyFile) signingConfig signingConfigs.preview
+        }
     }
 }
 
