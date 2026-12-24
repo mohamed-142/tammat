@@ -102,7 +102,7 @@ comes('New habit', tomorrow(1), '1959', 'new-habit')
 sh('am force-stop ' + APP); opened(); swipe_away()
 sh('su root am broadcast -a android.intent.action.BOOT_COMPLETED -p ' + APP, ok=False); time.sleep(2)
 comes('Walk 20', tomorrow(2), '0459', 'after-restart')
-opened()
+opened(); tap('Settings|الإعدادات')
 # the prayer city from the phone's location (a stand-in for the network provider says Alexandria)
 sh('appops set com.android.shell android:mock_location allow', ok=False)
 where = 'cmd location providers set-test-provider-location network --location 31.2,29.92 --accuracy 500'

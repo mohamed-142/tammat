@@ -53,6 +53,7 @@ jobs:
           cp app/build/outputs/apk/preview/app-preview.apk "$RUNNER_TEMP/tammat.apk"
           $ANDROID_HOME/build-tools/36.0.0/aapt2 dump badging "$RUNNER_TEMP/tammat.apk" | grep -E "^package|uses-permission|application-label:|targetSdk"
           ls -l "$RUNNER_TEMP/tammat.apk"
+          pkill -f GradleDaemon || true # its memory is needed by the emulator, which otherwise gets killed
 
       - name: Try it on an Android phone (emulator)
         if: github.event_name != 'schedule'
