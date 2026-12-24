@@ -8,6 +8,7 @@ import android.location.Location;
 import android.location.LocationManager;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.WindowManager;
 import androidx.annotation.NonNull;
 import androidx.biometric.BiometricManager;
@@ -29,7 +30,11 @@ import java.util.List;
 @CapacitorPlugin(name = "Phone", permissions = @Permission(alias = "place", strings = { Manifest.permission.ACCESS_COARSE_LOCATION }))
 public class PhonePlugin extends Plugin {
 
+    /** A position this new is used as it is; an older one only when the phone finds no new one, and never past RECENT. */
+    private static final long FRESH = 2 * 60_000L;
     private static final long RECENT = 30 * 60_000L;
+    /** Metres. Anything vaguer could name the wrong city. */
+    private static final float VAGUE = 10_000f;
     private static final int KEYS = BiometricManager.Authenticators.BIOMETRIC_WEAK | BiometricManager.Authenticators.DEVICE_CREDENTIAL;
 
     @PluginMethod
@@ -52,9 +57,9 @@ public class PhonePlugin extends Plugin {
         Location last = null;
         for (String p : on) {
             Location l = known(lm, p);
-            if (l != null && (last == null || l.getTime() > last.getTime())) last = l;
+            if (l != null && usable(l, RECENT) && (last == null || l.getTime() > last.getTime())) last = l;
         }
-        if (last != null && System.currentTimeMillis() - last.getTime() < RECENT) {
+        if (last != null && usable(last, FRESH)) {
             answer(call, last);
             return;
         }
@@ -78,7 +83,7 @@ public class PhonePlugin extends Plugin {
             LocationManagerCompat.getCurrentLocation(lm, provider, stop, ContextCompat.getMainExecutor(getContext()), (l) -> {
                 if (answered[0]) return;
                 answered[0] = true;
-                finish(call, l != null ? l : old);
+                finish(call, l != null && usable(l, RECENT) ? l : old);
             });
         } catch (SecurityException e) {
             answered[0] = true;
@@ -93,6 +98,11 @@ public class PhonePlugin extends Plugin {
         } catch (SecurityException e) {
             return null; // GPS needs the precise permission, which this app does not ask for
         }
+    }
+
+    private static boolean usable(Location l, long age) {
+        long ns = SystemClock.elapsedRealtimeNanos() - l.getElapsedRealtimeNanos();
+        return ns / 1_000_000L < age && (!l.hasAccuracy() || l.getAccuracy() <= VAGUE);
     }
 
     private static void finish(PluginCall call, Location l) {

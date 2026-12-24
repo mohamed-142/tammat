@@ -34,7 +34,10 @@ export class Component extends Base {
     const o = { id, name: it.n, a: it.a, off: it.off || 0, tm: it.tm || '20:00', remind: it.a !== 'none', kind: it.k || 'once', target: tgo > 0 ? tgo : (it.tg || 0), days, ramadan: !!p.ramadan, forever: false, since: this.iso(0) };
     if (it.hd) o.hd = it.hd.slice(); if (it.hm) o.hm = it.hm; if (it.st) o.step = it.st; return o;
   }
-  navPager(key, apply, fx) {
+  // Swiping sideways between days or weeks. `get` reads the page shown now, `put` shows another one.
+  // The rest of the gesture is followed on the element the finger landed on: the new page may not have that row at all,
+  // and touch events of a removed element no longer reach its parents.
+  navPager(key, get, put, fx) {
     const rmF = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const raf = (f) => typeof requestAnimationFrame === 'function' ? requestAnimationFrame(f) : setTimeout(() => f(Date.now()), 16);
     const now = () => typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -43,27 +46,31 @@ export class Component extends Base {
       if (fx === 'cube') { const f = (e, q) => { e.style.transformOrigin = q > 0 ? 'left center' : 'right center'; e.style.transform = 'translateX(' + (q * W).toFixed(1) + 'px) rotateY(' + (q * 90).toFixed(2) + 'deg)'; e.style.filter = 'brightness(' + (1 - 0.25 * Math.abs(q)).toFixed(3) + ')'; };
         f(S.cl, x / W); f(S.el, x / W - sg); }
       else { S.cl.style.transform = 'translateX(' + x.toFixed(1) + 'px)'; S.el.style.transform = 'translateX(' + (x - sg * W).toFixed(1) + 'px)'; } };
-    const done = (S, keep) => { if (S.cl && S.cl.parentNode) S.cl.parentNode.removeChild(S.cl); S.cl = null; clr(S.el); if (S.el && S.el.parentNode && S.el.parentNode.style) S.el.parentNode.style.perspective = ''; if (!keep) apply(0); };
+    const done = (S, keep) => { if (S.cl && S.cl.parentNode) S.cl.parentNode.removeChild(S.cl); S.cl = null; clr(S.el); if (S.el && S.el.parentNode && S.el.parentNode.style) S.el.parentNode.style.perspective = ''; S.now = S.base + (keep ? S.dir : 0); if (!keep) put(S.base); if (this[key] === S) this[key] = null; };
     const start = (S, dx) => { const sg = dx > 0 ? 1 : -1; if (S.sg === sg && S.cl) return; S.sg = sg; const el = S.el, par = el && el.parentNode;
       if (!S.cl && el && el.cloneNode && par) { const c = el.cloneNode(true); c.setAttribute('aria-hidden', 'true'); c.removeAttribute('role');
         c.style.position = 'absolute'; c.style.top = el.offsetTop + 'px'; c.style.left = el.offsetLeft + 'px'; c.style.width = el.offsetWidth + 'px'; c.style.margin = '0'; c.style.pointerEvents = 'none'; c.style.zIndex = '1';
         if (fx === 'cube') { c.style.backfaceVisibility = 'hidden'; el.style.backfaceVisibility = 'hidden'; par.style.perspective = '1100px'; }
         par.appendChild(c); S.cl = c; }
-      apply((sg > 0) === S.rtl ? 1 : -1); };
-    return {
-      s: (e) => { const t = e.touches[0], el = e.currentTarget; if (this[key] && this[key].an) return; this[key] = { x: t.clientX, y: t.clientY, w: ((el && el.offsetWidth) || window.innerWidth) + (fx === 'cube' ? 0 : 20), vw: window.innerWidth, el, ax: '', lx: t.clientX, lt: now(), v: 0,
-        rtl: (typeof getComputedStyle === 'function' && el ? getComputedStyle(el).direction : 'rtl') === 'rtl', rm: rmF() }; },
+      S.dir = (sg > 0) === S.rtl ? 1 : -1; put(S.base + S.dir); };
+    const on = {
+      s: (e) => { const t = e.touches[0], el = e.currentTarget; const old = this[key]; if (old && e.touches.length > 1) return; if (old) old.end();
+        const S = this[key] = { base: old && old.now != null ? old.now : get(), x: t.clientX, y: t.clientY, w: ((el && el.offsetWidth) || window.innerWidth) + (fx === 'cube' ? 0 : 20), vw: window.innerWidth, el, ax: '', lx: t.clientX, lt: now(), v: 0,
+        rtl: (typeof getComputedStyle === 'function' && el ? getComputedStyle(el).direction : 'rtl') === 'rtl', rm: rmF() }, on1 = e.target, off = () => { on1.removeEventListener('touchmove', on.m); on1.removeEventListener('touchend', fin); on1.removeEventListener('touchcancel', fin); }, fin = (ev) => { if (ev.touches.length) return; off(); if (this[key] === S) on.e(); };
+        S.end = () => { off(); S.an = false; S.over = true; if (S.sg) done(S, !!S.far); };
+        on1.addEventListener('touchmove', on.m, { passive: true }); on1.addEventListener('touchend', fin); on1.addEventListener('touchcancel', fin); },
       m: (e) => { const S = this[key]; if (!S || S.an || S.x < 24 || S.x > S.vw - 24) return; const t = e.touches[0], dx = t.clientX - S.x, dy = t.clientY - S.y;
         if (!S.ax) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; S.ax = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y'; }
         if (S.ax !== 'x') return; const n = now(); S.v = (t.clientX - S.lx) / Math.max(1, n - S.lt); S.lx = t.clientX; S.lt = n;
         if (dx === 0) return; start(S, dx); S.dx = dx; paint(S, dx); },
-      e: (e) => { const S = this[key]; if (!S || S.an) return; if (S.ax !== 'x' || !S.sg) { this[key] = null; return; }
+      e: () => { const S = this[key]; if (!S || S.an) return; if (S.ax !== 'x' || !S.sg) { this[key] = null; return; }
         const dx = S.dx || 0, W = S.w, far = Math.sign(dx) === S.sg && (Math.abs(dx) > W * 0.25 || Math.abs(S.v) > 0.45);
-        if (S.rm) { done(S, far); this[key] = null; return; }
+        S.far = far; if (S.rm) { done(S, far); return; }
         const to = far ? S.sg * W : 0, from = dx, dur = (fx === 'cube' ? 520 : 320) * Math.max(0.45, Math.abs(to - from) / W), t0 = now(); S.an = true;
-        const tick = () => { const k = Math.min(1, (now() - t0) / dur), ez = 1 - Math.pow(1 - k, 3); paint(S, from + (to - from) * ez);
-          if (k < 1) raf(tick); else { done(S, far); this[key] = null; } };
+        const tick = () => { if (S.over) return; const k = Math.min(1, (now() - t0) / dur), ez = 1 - Math.pow(1 - k, 3); paint(S, from + (to - from) * ez);
+          if (k < 1) raf(tick); else done(S, far); };
         raf(tick); } };
+    return on.s;
   }
   schedTxt(it) { if (it.hm === 12) return '١ إلى ٩ ذو الحجة'; if (it.hd) return 'أيام ١٣ و١٤ و١٥ هجري'; if (it.wk) return 'مرة في الأسبوع';
     const d = it.days; if (!d || d.every(Boolean)) return 'كل يوم'; const DN = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];
@@ -259,7 +266,7 @@ export class Component extends Base {
       prByGps: s.prSrc === 'gps', prTravelSwBg: swOn ? 'var(--acc)' : 'var(--bd)', prTravelKnob: swOn ? 'auto' : '3px', prTravelKnobE: swOn ? '3px' : 'auto', prTravelOn: swOn ? 'true' : 'false', prTravelToggle: () => set({ prTravel: !swOn }),
       prWhereOpen: !!s.prWhere, prPickCity: () => set({ prWhere: false, prCityScr: true, prQ: '' }),
       prUseGps: () => { if (this._loc) return; this._loc = true; const wait = () => { if (!this._loc) return; toast(this.L('نحدّد موقعك…', 'Finding your location…'), 'pray'); setTimeout(wait, 1500); }; wait();
-        locate(true).then((at) => { this._loc = false; pickCity(nearestPlace(at.lat, at.lng).id, 'gps', at); }, (e) => { this._loc = false; set({ prWhere: false, prCityScr: true, prQ: '' });
+        locate(true).then((at) => { this._loc = false; pickCity(nearestPlace(at.lat, at.lng, at.tz).id, 'gps', at); }, (e) => { this._loc = false; set({ prWhere: false, prCityScr: true, prQ: '' });
           toast(e && e.message === 'denied' ? this.L('لم يُسمح بالموقع. اختر مدينتك من القائمة.', 'Location isn’t allowed. Choose your city from the list.') : this.L('تعذّر تحديد الموقع. اختر مدينتك من القائمة.', 'Couldn’t find your location. Choose your city from the list.'), 'remove'); }); },
       prTrOpen: !!s.prTr, prTrBody: X.trB1 + this.prCName(trTo) + X.trB2, prTrSub: auto ? X.trS + this.prMName(trTo.m) : '', prTrSubOn: auto && trTo.m !== c.m, prTrSubOff: !(auto && trTo.m !== c.m),
       prTrYes: () => pickCity(trTo.id, 'gps', s.prTr.at), prTrNo: () => set({ prTr: null, prTrSkip: trTo.id }), prTrNoTxt: X.trNo + this.prCName(c),
@@ -628,7 +635,7 @@ export class Component extends Base {
     const tdAway = view === 'week' ? wk !== 0 : stK !== 0 || wOf(day) !== 0, tdFut = view === 'week' ? wk > 0 : stK !== wOf(day) ? stK > 0 : day > 0;
     const tdV = { tdShow: tdAway, tdFutV: tdFut, tdPastV: !tdFut, tdN: this.ar(dt(0).getDate()), tdPath: tdFut ? 'M6 6l6 6-6 6M13 6l6 6-6 6' : 'M18 6l-6 6 6 6M11 6l-6 6 6 6',
       tdAria: view === 'week' ? 'العودة إلى هذا الأسبوع' : 'العودة إلى اليوم', tdGo: () => this.set(view === 'week' ? { wk: 0, wkSel: '' } : { day: 0, stW: null }),
-      ...(() => { const b = wk; const n = this.navPager('_wg', (d) => this.set({ wk: this._wgB + d, wkSel: '' }), 'cube'); return { wgHs: (e) => { if (!this._wg) this._wgB = b; n.s(e); }, wgHm: n.m, wgHe: n.e }; })() };
+      wgHs: this.navPager('_wg', () => wk, (n) => this.set({ wk: n, wkSel: '' }), 'cube') };
     const STL0 = ['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج'], STL = STL0.slice(KS).concat(STL0.slice(0, KS)), sw0 = stK * 7 + K0;
     const strip = STL.map((l, i) => { const off = sw0 + i, sc = hist(off).filter((h) => schedC(off, h)), nd = sc.filter((h) => isDone(off, h)).length;
       const fr = off > 0 || !sc.length ? 0 : nd / sc.length, full = fr >= 1, sel = off === day, t = off === 0;
@@ -637,7 +644,7 @@ export class Component extends Base {
         aria: gS(off) + (t ? '، اليوم' : '') + (off <= 0 && sc.length ? '، ' + this.ar(nd) + ' من ' + this.ar(sc.length) : ''), pick: () => this.set({ day: off }) }; });
     const yr = String(dt(day).getFullYear()).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
     const dhSub = [yr, tg.hijri ? this.hijri(day) : ''].filter(Boolean).join(' · ');
-    const pgNav = this.navPager('_pg', (d) => this.set({ day: this._pgB + d }), 'slide'), stNav = this.navPager('_st', (d) => this.set({ stW: this._stB + d, stD: this.state.day || 0 }), 'slide');
+    const pgHs = this.navPager('_pg', () => day, (n) => this.set({ day: n }), 'slide'), stHs = this.navPager('_st', () => stK, (n) => this.set({ stW: n, stD: this.state.day || 0 }), 'slide');
     // calendar sheet
     const calM = s.calM || 0, mFirst = new Date(YR, MO + calM, 1, 12), mDays = new Date(YR, MO + calM + 1, 0, 12).getDate(), lead = (mFirst.getDay() + 8 - KS) % 7;
     const calCells = [];
@@ -794,7 +801,7 @@ export class Component extends Base {
         cmpSub: tg.pray && PV.prNextLabel ? (PV.prNextLabel + (PV.prNextIn || '')) : dhSub,
         toTop: (e) => { const sc = e.currentTarget.closest('header').nextElementSibling; if (sc) sc.scrollTo({ top: 0, behavior: 'smooth' }); },
         tdScroll: (e) => { const y = e.currentTarget.scrollTop, c = !!this.state.tdCmp; if (!band) return; if (!c && y > 170) this.setState({ tdCmp: true }); else if (c && y < 90) this.setState({ tdCmp: false }); } }; })(), stripAria: 'أيام الأسبوع', dhTitle: gS(day), dhSub, dhAria: gS(day) + '، اختر يومًا من التقويم', dayHead: tab === 'today' && view !== 'week', plainHead: !(tab === 'today' && view !== 'week'),
-      stHs: (e) => { if (!this._st) this._stB = stK; stNav.s(e); }, stHm: stNav.m, stHe: stNav.e, pgHs: (e) => { if (!this._pg) this._pgB = day; pgNav.s(e); }, pgHm: pgNav.m, pgHe: pgNav.e,
+      stHs, pgHs,
       openCal: () => this.set({ calOpen: true, calM: ((x) => (x.getFullYear() - YR) * 12 + x.getMonth() - MO)(dt(view === 'week' ? wk * 7 + K0 : day)) }), calOpen: !!s.calOpen,
       calPrev: () => this.set({ calM: calM - 1 }), calNext: () => this.set({ calM: calM + 1 }), calTitle: MNa[mFirst.getMonth()] + ' ' + this.ar(mFirst.getFullYear()).replace(/٬/g, ''), calCells,
       calHint: view === 'week' ? 'اختر أي يوم لفتح أسبوعه.' : 'اختر أي يوم لعرضه.',

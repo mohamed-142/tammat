@@ -59,7 +59,7 @@ async function lookAround() {
   if (!(s.tg && s.tg.pray) || s.prSrc !== 'gps' || s.prTravel === false || !s.prAt || s.prTr) return;
   const at = await locate(false).catch(() => null);
   if (!at) return;
-  const to = nearestPlace(at.lat, at.lng), far = Math.hypot(at.lat - s.prAt.lat, (at.lng - s.prAt.lng) * Math.cos(at.lat * Math.PI / 180)) * 111 > 40;
+  const to = nearestPlace(at.lat, at.lng, at.tz), far = Math.hypot(at.lat - s.prAt.lat, (at.lng - s.prAt.lng) * Math.cos(at.lat * Math.PI / 180)) * 111 > 40;
   if (far && to.id !== s.prCityId && to.id !== s.prTrSkip) app.setState({ prTr: { id: to.id, at } });
   else if (!far && s.prTrSkip) app.setState({ prTrSkip: null });
 }
@@ -113,6 +113,8 @@ async function start(quick) {
   try { saved = await readSaved(); } catch (e) { failed = true; console.error(e); }
   const lang = saved.lang || phoneLang(), { Component } = await LOAD[lang]();
   document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  // name the saved spot again: the city list and the way of choosing from it get better with updates
+  if (saved.prSrc === 'gps' && saved.prAt) { const id = nearestPlace(saved.prAt.lat, saved.prAt.lng, saved.prAt.tz).id; saved.prCityId = id; saved.prAt = { ...saved.prAt, id }; }
   if (saved.appLock && !quick) saved.locked = true;
   if (quick) saved.screen = saved.onb ? 'app' : 'welcome';
   render(null, document.getElementById('app'));

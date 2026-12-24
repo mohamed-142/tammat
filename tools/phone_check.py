@@ -27,6 +27,10 @@ def find(text, wait=20, only='<node'):
                 if x2 > x1 and y2 - y1 > 8 and y1 > 0: return (x1 + x2) // 2, (y1 + y2) // 2
         if time.time() > end: shot('stuck'); print(screen()[:6000]); raise SystemExit('Not on the screen: ' + text)
         looks += 1
+        # a slow emulator sometimes says that its own screens do not answer; the app itself must never do that
+        ui = screen()
+        if 'android:id/aerr_wait' in ui and 'Tammat' not in ui:
+            x1, y1, x2, y2 = map(int, re.search(r'aerr_wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', ui).groups()); sh('input tap %d %d' % ((x1 + x2) // 2, (y1 + y2) // 2)); end += 15
         if looks > 2 and wait <= 20: sh('input swipe 500 1300 500 900 400') # further down the page
         time.sleep(1)
 def tap(text, wait=20, only='<node'):
@@ -54,6 +58,9 @@ x, y = find('Walk 20|مشي ٢٠'); sh('input swipe %d %d %d %d 600' % (x, y, x,
 tap('^\\s*(Done|DONE|تمّت)\\s*$'); time.sleep(1); sh('cmd statusbar collapse'); start(); time.sleep(5); shot('marked')
 find('Done today|أنجزتها اليوم|Day complete|أتممت يومك')
 sh('am force-stop ' + APP); start(); time.sleep(5); find('Done today|أنجزتها اليوم|Day complete|أتممت يومك'); shot('after-restart')
+x, y = find('Walk 20|مشي ٢٠'); sh('input swipe 250 %d 850 %d 250' % (y, y + 40)); time.sleep(2); shot('yesterday')
+if 'Walk 20' in screen(): raise SystemExit('The swipe did not open yesterday')
+sh('input swipe 850 1500 250 1500 250'); time.sleep(2); find('Walk 20|مشي ٢٠'); print('Swiping between days works')
 for t in ['Progress|التقدّم', 'Habits|العادات']: tap('^\\s*(%s)\\s*$' % t); shot(t.split('|')[0].lower())
 tap('Settings|الإعدادات'); shot('settings')
 open('phone-basics-ok', 'w').close() # reminders, saving and the main screens work: the file is good enough to try
