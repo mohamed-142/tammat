@@ -36,6 +36,14 @@ def find(text, wait=20, only='<node'):
 def tap(text, wait=20, only='<node'):
     x, y = find(text, wait, only); sh('input tap %d %d' % (x, y)); time.sleep(1); print('tapped', text, flush=True)
 def start(): sh('am start -W -n %s/app.tammat.habits.MainActivity' % APP)
+def opened():
+    # the opening animation covers a page that already answers searches, so wait until it is gone
+    start(); end = time.time() + 40
+    while time.time() < end:
+        ui = screen()
+        if re.search('A little that lasts|قليلٌ يدوم', ui) is None and re.search('Progress|التقدّم', ui): time.sleep(1); return
+        time.sleep(1)
+    shot('stuck'); raise SystemExit('The app did not finish opening')
 
 adb('install', '-r', APK)
 sh('logcat -c'); start(); time.sleep(1.2); shot('opening')
@@ -55,9 +63,9 @@ else: print(sh('date'), sh('dumpsys alarm | grep -B2 -A8 tammat | head -60', ok=
 sh('cmd statusbar expand-notifications'); time.sleep(2); shot('notification')
 print(sh('dumpsys notification --noredact | grep -A40 "pkg=app.tammat" | grep -E "android.title|android.text|actions" | head', ok=False))
 x, y = find('Walk 20|مشي ٢٠'); sh('input swipe %d %d %d %d 600' % (x, y, x, y + 500)); time.sleep(2); shot('notification-open')
-tap('^\\s*(Done|DONE|تمّت)\\s*$'); time.sleep(1); sh('cmd statusbar collapse'); start(); time.sleep(5); shot('marked')
+tap('^\\s*(Done|DONE|تمّت)\\s*$'); time.sleep(1); sh('cmd statusbar collapse'); opened(); shot('marked')
 find('Done today|أنجزتها اليوم|Day complete|أتممت يومك')
-sh('am force-stop ' + APP); start(); time.sleep(5); find('Done today|أنجزتها اليوم|Day complete|أتممت يومك'); shot('after-restart')
+sh('am force-stop ' + APP); opened(); find('Done today|أنجزتها اليوم|Day complete|أتممت يومك'); shot('after-restart')
 x, y = find('Walk 20|مشي ٢٠'); sh('input swipe 250 %d 850 %d 250' % (y, y + 40)); time.sleep(2); shot('yesterday')
 if 'Walk 20' in screen(): raise SystemExit('The swipe did not open yesterday')
 sh('input swipe 850 1500 250 1500 250'); time.sleep(2); find('Walk 20|مشي ٢٠'); print('Swiping between days works')
@@ -82,13 +90,13 @@ edit(); tap('Choose time|اختيار الساعة'); tap('^\\s*(AM|ص)\\s*$'); 
 sh('input tap %d %d; input keyevent KEYCODE_HOME; sleep 0.4; am kill %s' % (x, y, APP), ok=False); swipe_away()
 comes('Walk 20', tomorrow(1), '0459', 'edited-time')
 # a new habit of one's own, at the time the editor suggests (8 PM)
-start(); time.sleep(3); tap('^\\s*(Habits|العادات)\\s*$'); tap('Add a habit|أضف عادة|إضافة عادة'); tap('Write (your own|a new habit)|اكتب عاد'); tap('^\\s*(Save|حفظ)\\s*$'); swipe_away()
+opened(); tap('^\\s*(Habits|العادات)\\s*$'); tap('Add a habit|أضف عادة|إضافة عادة'); tap('Write (your own|a new habit)|اكتب عاد'); tap('^\\s*(Save|حفظ)\\s*$'); swipe_away()
 comes('New habit', tomorrow(1), '1959', 'new-habit')
 # after the phone restarts (its alarms are gone, and it tells the app)
-sh('am force-stop ' + APP); start(); time.sleep(4); swipe_away()
+sh('am force-stop ' + APP); opened(); swipe_away()
 sh('su root am broadcast -a android.intent.action.BOOT_COMPLETED -p ' + APP, ok=False); time.sleep(2)
 comes('Walk 20', tomorrow(2), '0459', 'after-restart')
-start(); time.sleep(3)
+opened()
 open('phone-basics-ok', 'w').close() # reminders, saving and the main screens work: the file is good enough to try
 # the prayer city from the phone's location (a stand-in for the network provider says Alexandria)
 sh('appops set com.android.shell android:mock_location allow', ok=False)
@@ -103,7 +111,7 @@ sh('locksettings set-pin 1234')
 def pin():
     time.sleep(2); sh('input text 1234'); time.sleep(1); sh('input keyevent KEYCODE_ENTER'); time.sleep(3)
 sh('input swipe 500 700 500 2000 200'); time.sleep(1); tap('Lock app|قفل التطبيق', only='checkable="true"'); pin()
-sh('am force-stop ' + APP); start(); time.sleep(4)
+sh('am force-stop ' + APP); start(); time.sleep(6)
 if 'Your habits today' in screen(): raise SystemExit('The app opened without the lock')
 pin(); find('Your habits today|عاداتك اليوم'); print('The lock works')
 tap('Settings|الإعدادات'); tap('Lock app|قفل التطبيق', only='checkable="true"'); pin(); sh('locksettings clear --old 1234', ok=False)

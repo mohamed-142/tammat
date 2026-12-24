@@ -818,7 +818,7 @@ export class Component extends Base {
       fsV: ({ s: 0.9, l: 1.2 })[s.fsz] || 1, themeCls: (theme === 'dark' ? 'dark' : theme === 'sys' ? 'sys' : '') + (s.acc && s.acc !== 'teal' ? ' t-' + s.acc : ''),
       accList: [['teal', 'تيل', '#0f766e'], ['berry', 'توتي', '#a83f63'], ['blue', 'أزرق بحري', '#1f6aa5'], ['char', 'فحمي', '#3a4450']].map(([k, l, c]) => { const on = (s.acc || 'teal') === k; return { l, on, c, ring: on ? '0 0 0 2px var(--sur), 0 0 0 4px ' + c : 'none', pick: () => this.set({ acc: k }) }; }),
       accName: ({ teal: 'تيل', berry: 'توتي', blue: 'أزرق بحري', char: 'فحمي' })[s.acc || 'teal'],
-      isSplash: screen === 'splash' || !!s.locked, spSkip: () => { if (s.locked) return this.props.onLocked(); clearTimeout(this._spT); this._spT = null; this.set({ screen: s.onb ? 'app' : 'welcome' }); }, appNm: 'تمّت', nbDone: 'تمّت', isWelcome: screen === 'welcome', isApp: screen === 'app',
+      isSplash: screen === 'splash' || !!s.locked, spSkip: () => { if (s.locked) return this.props.onLocked(); clearTimeout(this._spT); this._spT = null; this.set({ screen: s.onb ? 'app' : 'welcome' }); }, appNm: 'تمّت', nbDone: 'تمّت', isWelcome: screen === 'welcome', isApp: screen === 'app' && !s.locked,
       goPacks: () => this.set({ onb: true, screen: 'app', tab: 'today', fdM: true }),
       title: titles[tab], openSettings: () => this.set({ settings: true }),
       isToday: tab === 'today', isProg: tab === 'prog', isHabits: tab === 'habits',
