@@ -32,7 +32,7 @@ def find(text, wait=20, only={}):
             if b and all(n.get(k) == v for k, v in only.items()) and any(re.search(text, n.get(k, '')) for k in ('text', 'content-desc')):
                 x1, y1, x2, y2 = map(int, b.groups())
                 if x2 > x1 and y2 - y1 > 8 and y1 > 0: return (x1 + x2) // 2, (y1 + y2) // 2
-        if time.time() > end: shot('stuck'); print(screen()[:6000]); print(sh('logcat -d -t 4000 | grep -iE "tammat|biometric|chromium|am_|ActivityManager: (Kill|Process)" | tail -60', ok=False)); raise SystemExit('Not on the screen: ' + text)
+        if time.time() > end: shot('stuck'); print(re.findall('(?:text|content-desc)="([^"]+)"', screen())); print(sh('logcat -d -t 4000 | grep -iE "tammat|biometric|chromium|am_|ActivityManager: (Kill|Process)" | tail -60', ok=False)); raise SystemExit('Not on the screen: ' + text)
         looks += 1
         # a slow emulator sometimes says that its own screens do not answer; the app itself must never do that
         ui = screen()
@@ -60,6 +60,7 @@ def opened():
     raise SystemExit('The app did not finish opening')
 
 adb('install', '-r', APK)
+sh('settings put secure show_ime_with_hard_keyboard 0') # typing comes from adb; an on-screen keyboard would move the page while it is being tapped
 sh('logcat -c'); start(); time.sleep(1.2); shot('opening')
 tap("Get started|Let.s (start|go|begin)|لنبدأ", 40); shot('first-day')
 # the first habits: a draft until the button adds them, also after going back
@@ -69,8 +70,7 @@ tap('^Finish choosing|^أكمل اختيارك'); tap('^Add 1 habit and start|^�
 def write(name):
     tap('^\\s*(Habits|العادات)\\s*$'); tap('^\\W*(Add a habit|أضف عادة)'); tap('Write (your own|a new habit)|اكتب عاد')
     if name:
-        tap('^(New habit|عادة جديدة)$', only={'class': 'android.widget.EditText'}); sh('input keyevent KEYCODE_MOVE_END'); sh('input keyevent ' + ' '.join(['KEYCODE_DEL'] * 12)); sh('input text ' + name.replace(' ', '%s')); time.sleep(1)
-        if 'mInputShown=true' in sh('dumpsys input_method', ok=False): sh('input keyevent KEYCODE_BACK'); time.sleep(1)
+        tap('^(New habit|عادة جديدة)$', only={'class': 'android.widget.EditText'}); sh('input keyevent KEYCODE_MOVE_END'); sh('input keyevent ' + ' '.join(['KEYCODE_DEL'] * 12)); sh('input text ' + name.replace(' ', '%s')); time.sleep(2)
 write('Walk 20 minutes'); shot('own-habit'); tap('^\\s*(Save|حفظ)\\s*$'); time.sleep(2); shot('ask')
 tap('Allow notifications|السماح بالتنبيهات'); time.sleep(1); shot('permission')
 tap('^\\s*(Allow|السماح)\\s*$'); time.sleep(1); tap('^\\s*(Today|اليوم)\\s*$'); shot('today')
