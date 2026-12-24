@@ -30,7 +30,7 @@ def find(text, wait=20, only={}):
             if b and all(n.get(k) == v for k, v in only.items()) and any(re.search(text, n.get(k, '')) for k in ('text', 'content-desc')):
                 x1, y1, x2, y2 = map(int, b.groups())
                 if x2 > x1 and y2 - y1 > 8 and y1 > 0: return (x1 + x2) // 2, (y1 + y2) // 2
-        if time.time() > end: shot('stuck'); print(screen()[:6000]); raise SystemExit('Not on the screen: ' + text)
+        if time.time() > end: shot('stuck'); print(screen()[:6000]); print(sh('logcat -d -t 4000 | grep -iE "tammat|biometric|chromium|am_|ActivityManager: (Kill|Process)" | tail -60', ok=False)); raise SystemExit('Not on the screen: ' + text)
         looks += 1
         # a slow emulator sometimes says that its own screens do not answer; the app itself must never do that
         ui = screen()
@@ -121,7 +121,7 @@ sh('input swipe 500 700 500 2000 200'); time.sleep(1); tap('Lock app|قفل ال
 sh('am force-stop ' + APP); start(); time.sleep(6)
 if 'Your habits today' in screen(): raise SystemExit('The app opened without the lock')
 pin(); find('Your habits today|عاداتك اليوم'); print('The lock works')
-tap('Settings|الإعدادات'); tap('Lock app|قفل التطبيق', only={'checkable': 'true'}); pin(); sh('locksettings clear --old 1234', ok=False)
+tap('Settings|الإعدادات'); tap('Lock app|قفل التطبيق', only={'checkable': 'true'}); shot('lock-off'); pin(); shot('lock-off-after'); sh('locksettings clear --old 1234', ok=False)
 tap('Backup and restore|النسخ الاحتياطي'); tap('Create backup now|إنشاء نسخة'); time.sleep(2); shot('backup')
 files = sh('ls /sdcard/Documents/Tammat', ok=False); print(files)
 if 'tammat-' not in files: raise SystemExit('The backup file is not in Documents/Tammat')
