@@ -61,6 +61,7 @@ async function lookAround() {
   if (!at) return;
   const to = nearestPlace(at.lat, at.lng, at.tz), far = Math.hypot(at.lat - s.prAt.lat, (at.lng - s.prAt.lng) * Math.cos(at.lat * Math.PI / 180)) * 111 > 40;
   if (far && to.id !== s.prCityId && to.id !== s.prTrSkip) app.setState({ prTr: { id: to.id, at } });
+  else if (to.id === s.prCityId && s.prAt.lat + ',' + s.prAt.lng !== at.lat + ',' + at.lng) app.setState({ prAt: { id: to.id, ...at } }); // same place name, a more exact spot
   else if (!far && s.prTrSkip) app.setState({ prTrSkip: null });
 }
 

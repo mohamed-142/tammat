@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { prayerMinutes } from '../src/prayer.js';
-import { findPlaces, nearestPlace, placeById, places } from '../src/places.js';
+import { findPlaces, nearestCity, nearestPlace, placeById, places } from '../src/places.js';
 
 const norm = (t) => String(t || '').toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').trim();
 const first = (q) => findPlaces(norm(q), norm)[0].en;
@@ -16,7 +16,7 @@ test('no city is listed twice and every one has a zone the phone knows', () => {
   new Set(all.map((c) => c.tz)).forEach((tz) => new Intl.DateTimeFormat('en', { timeZone: tz }));
 });
 test('a spot on the map gets the name of its city', () => {
-  assert.equal(nearestPlace(30.05, 31.24).id, 'cairo'); assert.equal(nearestPlace(31.04, 31.38).en, 'Al Mansurah'); assert.equal(nearestPlace(21.42, 39.83).id, 'makkah');
+  assert.equal(nearestPlace(30.05, 31.24).id, 'cairo'); assert.equal(nearestPlace(31.04, 31.38).en, 'Dakahlia'); assert.equal(nearestPlace(21.42, 39.83).id, 'makkah');
 });
 test('every city gives six prayer times', () => places().forEach((c) => { const t = prayerMinutes(c, c.m, new Date(2027, 5, 21, 12)); assert.ok(t.every(Number.isFinite), c.en + ' ' + t); }));
 test('ids stay readable from saved data', () => { assert.equal(placeById('cairo').ar, 'القاهرة'); const t = places().find((c) => c.en === 'Tanta'); assert.equal(placeById(t.id), t); assert.equal(placeById('nope'), undefined); });
@@ -87,8 +87,13 @@ Asia/Hebron|Jerusalem|31.7780,35.2350
 Asia/Hebron|Gaza|31.5000,34.4600`;
 test('the location of the phone names the right city, in Greater Cairo and around the world', () => SPOTS.split('\n').forEach((row) => {
   const [tz, city, pts] = row.split('|');
-  pts.split(' ').forEach((p) => { const [lat, lng] = p.split(',').map(Number); assert.equal(nearestPlace(lat, lng, tz).en, city, p + ' is in ' + city); });
+  pts.split(' ').forEach((p) => { const [lat, lng] = p.split(',').map(Number); assert.equal(nearestCity(lat, lng, tz).en, city, p + ' is in ' + city); });
 }));
 test('an approximate position in Cairo or Giza never turns into Shubra El Kheima', () => {
-  for (let lat = 29.93; lat <= 30.09; lat += 0.01) for (let lng = 31.1; lng <= 31.4; lng += 0.01) assert.notEqual(nearestPlace(lat, lng, 'Africa/Cairo').en, 'Shubra al Khaymah', lat.toFixed(2) + ',' + lng.toFixed(2));
+  for (let lat = 29.93; lat <= 30.09; lat += 0.01) for (let lng = 31.1; lng <= 31.4; lng += 0.01) assert.notEqual(nearestPlace(lat, lng, 'Africa/Cairo').en, 'Qalyubia', lat.toFixed(2) + ',' + lng.toFixed(2));
 });
+test('in Egypt the location is named by its governorate', () => Object.entries({
+  القاهرة: '30.0444,31.2357 30.0911,31.3225 29.9602,31.2569 30.1530,31.3350 30.0300,31.4700 29.8500,31.3300 30.1400,31.6100 30.0600,31.6300 30.0600,31.2200 30.1219,31.4056', الجيزة: '30.0380,31.2110 30.0560,31.2000 29.9870,31.1400 29.9720,30.9440 30.0420,30.9760 29.8500,31.2500',
+  القليوبية: '30.1240,31.2600 30.4600,31.1800 30.2280,31.4700 30.3550,31.2010', الإسكندرية: '31.2156,29.9553 31.2800,30.0170 31.1000,29.7700', الدقهلية: '31.0400,31.3780 30.7190,31.2590', الغربية: '30.7900,31.0000 30.9700,31.1600', المنوفية: '30.5500,31.0100 30.3700,30.5100',
+  الشرقية: '30.5900,31.5000 30.2960,31.7460', السويس: '29.9700,32.5300', بورسعيد: '31.2600,32.3000', الإسماعيلية: '30.6000,32.2700', 'البحر الأحمر': '27.2600,33.8100', 'جنوب سيناء': '27.9100,34.3300', مطروح: '31.3500,27.2400', الأقصر: '25.7000,32.6400 25.2900,32.5500', أسوان: '24.0900,32.9000', أسيوط: '27.1800,31.1800', سوهاج: '26.5600,31.7000',
+}).forEach(([name, pts]) => pts.split(' ').forEach((p) => { const c = nearestPlace(...p.split(',').map(Number), 'Africa/Cairo'); assert.equal(c.ar, name, p); assert.equal(placeById(c.id), c); })));

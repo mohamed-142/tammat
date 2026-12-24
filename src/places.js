@@ -18,8 +18,8 @@ export function places() {
   const ar = region('ar'), en = region('en');
   all = PRAYER.C.slice();
   CITIES.split('\n').forEach((row) => {
-    const [id, a, e, cc, lat, lng, z, pop] = row.split('|');
-    const c = { id: 'g' + id, ar: a || e, en: e, cc, lat: +lat, lng: +lng, tz: ZONES[z], m: METHOD[cc] || 'mwl', h: HANAFI.has(cc) ? 1 : 0 };
+    const [id, a, e, cc, lat, lng, z, pop, gov] = row.split('|');
+    const c = { id: 'g' + id, ar: a || e, en: e, cc, lat: +lat, lng: +lng, tz: ZONES[z], m: METHOD[cc] || 'mwl', h: HANAFI.has(cc) ? 1 : 0, gov };
     const reach = 3 + Math.sqrt(pop / 31.4); // km: about how far a city this big spreads, at 10,000 people per square km
     const twin = PRAYER.C.find((x) => near(x, c) && (x.ar.replace('ّ', '') === c.ar.replace('ّ', '') || c.en.startsWith(x.en)));
     REACH.set(twin ? twin.id : c.id, Math.max(reach, REACH.get(twin && twin.id) || 0));
@@ -30,7 +30,41 @@ export function places() {
   byId = new Map(all.map((c) => [c.id, c]));
   return all;
 }
-export const placeById = (id) => PRAYER.C.find((c) => c.id === id) || (String(id)[0] === 'g' ? (places(), byId.get(id)) : undefined);
+// Egypt's governorates by GeoNames code: what the phone's location is called there, so that it is never a wrong district.
+// Cairo and Alexandria are both a city and a governorate.
+const GOVS = `01|الدقهلية|Dakahlia|31.04,31.38
+02|البحر الأحمر|Red Sea|27.26,33.81
+03|البحيرة|Beheira|31.04,30.47
+04|الفيوم|Faiyum|29.31,30.84
+05|الغربية|Gharbia|30.79,31.00
+07|الإسماعيلية|Ismailia|30.60,32.27
+08|الجيزة|Giza|30.01,31.21
+09|المنوفية|Monufia|30.55,31.01
+10|المنيا|Minya|28.11,30.75
+12|القليوبية|Qalyubia|30.46,31.18
+13|الوادي الجديد|New Valley|25.45,30.55
+14|الشرقية|Sharqia|30.59,31.50
+15|السويس|Suez|29.97,32.53
+16|أسوان|Aswan|24.09,32.90
+17|أسيوط|Asyut|27.18,31.18
+18|بني سويف|Beni Suef|29.07,31.10
+19|بورسعيد|Port Said|31.26,32.30
+20|دمياط|Damietta|31.42,31.81
+21|كفر الشيخ|Kafr El Sheikh|31.11,30.94
+22|مطروح|Matrouh|31.35,27.24
+23|قنا|Qena|26.16,32.72
+24|سوهاج|Sohag|26.56,31.70
+26|جنوب سيناء|South Sinai|28.24,33.62
+27|شمال سيناء|North Sinai|31.13,33.80
+28|الأقصر|Luxor|25.70,32.64`;
+let govs;
+function governorate(code) {
+  if (code === '11') return PRAYER.C.find((c) => c.id === 'cairo');
+  if (code === '06') return placeById('alex');
+  if (!govs) { govs = new Map(); GOVS.split('\n').forEach((l) => { const [k, ar, en, at] = l.split('|'), [lat, lng] = at.split(',').map(Number); govs.set(k, { id: 'gov' + k, ar, en, cc: 'EG', car: 'مصر', cen: 'Egypt', lat, lng, tz: 'Africa/Cairo', m: 'egypt', h: 0 }); }); }
+  return govs.get(code);
+}
+export const placeById = (id) => PRAYER.C.find((c) => c.id === id) || (/^gov\d\d$/.test(id) ? governorate(id.slice(3)) : undefined) || (String(id)[0] === 'g' ? (places(), byId.get(id)) : undefined);
 
 const km = (a, b) => { const r = Math.PI / 180, x = (b.lng - a.lng) * r * Math.cos((a.lat + b.lat) * r / 2), y = (b.lat - a.lat) * r; return Math.hypot(x, y) * 6371; };
 // Neighbourhoods of Greater Cairo, where three big cities meet and the closest centre is often the wrong one
@@ -49,6 +83,10 @@ function areaOf(at) {
 // The city to name for a spot on the map. A centre counts by how big its city is: ten kilometres from the middle of Cairo
 // is still Cairo, ten kilometres from a small town is not that town. `tz` is the phone's time zone, which settles most borders.
 export function nearestPlace(lat, lng, tz) {
+  const c = nearestCity(lat, lng, tz);
+  return (c.gov && governorate(c.gov)) || c;
+}
+export function nearestCity(lat, lng, tz) {
   const at = { lat, lng }, all = places(), area = areaOf(at);
   let best = null, least = Infinity;
   all.forEach((c) => { const d = km(at, c), k = d / (REACH.get(c.id) || 5) * (tz && c.tz !== tz ? 2 : 1); if (k < least) { least = k; best = c; } });

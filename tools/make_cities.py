@@ -42,6 +42,9 @@ def latin(s): return re.sub("[‘’ʻʼ`']", '', ''.join(x for x in unicodedata
 MOVE = {'6th of October City': (29.973, 30.944)}
 NEW = [('nac', 'العاصمة الإدارية الجديدة', 'New Administrative Capital', 'EG', 30.015, 31.735, 'Africa/Cairo', 100_000)]
 
+# towns that GeoNames lists under an old or a wrong governorate
+GOV = {'القاهرة الجديدة': '11', 'إسنا': '28', 'أرمنت': '28', 'التل الكبير': '07', 'القصاصين': '07', 'مدينة السادات': '09', 'عزبة البرج': '20'}
+
 rows, zones, seen = [], [], set()
 for c in sorted(json.load(open(sys.argv[1], encoding='utf-8')).values(), key=lambda c: -c['population']):
     cc, ar = c['countrycode'], arabic(c)
@@ -52,9 +55,9 @@ for c in sorted(json.load(open(sys.argv[1], encoding='utf-8')).values(), key=lam
     seen.add((cc, ar or c['name']))
     if c['timezone'] not in zones: zones.append(c['timezone'])
     lat, lng = MOVE.get(c['name'], (c['latitude'], c['longitude']))
-    rows.append('%d|%s|%s|%s|%.3f|%.3f|%d|%d' % (c['geonameid'], ar, latin(c['name']), cc, lat, lng, zones.index(c['timezone']), round(c['population'] / 1000)))
-rows += ['%s|%s|%s|%s|%.3f|%.3f|%d|%d' % (i, a, e, cc, lat, lng, zones.index(z), pop / 1000) for i, a, e, cc, lat, lng, z, pop in NEW]
+    rows.append('%d|%s|%s|%s|%.3f|%.3f|%d|%d' % (c['geonameid'], ar, latin(c['name']), cc, lat, lng, zones.index(c['timezone']), round(c['population'] / 1000)) + ('|' + GOV.get(ar, c['admin1code']) if cc == 'EG' else ''))
+rows += ['%s|%s|%s|%s|%.3f|%.3f|%d|%d' % (i, a, e, cc, lat, lng, zones.index(z), pop / 1000) + '|11' for i, a, e, cc, lat, lng, z, pop in NEW]
 with open('src/cities.js', 'w', encoding='utf-8') as f:
-    f.write('// Made by tools/make_cities.py from GeoNames (geonames.org, CC BY 4.0). One city per line, biggest first:\n// id|Arabic name|English name|country|latitude|longitude|index in ZONES|thousands of people\n')
+    f.write('// Made by tools/make_cities.py from GeoNames (geonames.org, CC BY 4.0). One city per line, biggest first:\n// id|Arabic name|English name|country|latitude|longitude|index in ZONES|thousands of people|governorate, in Egypt\n')
     f.write('export const ZONES = %s;\nexport const CITIES = `%s`;\n' % (json.dumps(zones), '\n'.join(rows)))
 print(len(rows), 'cities')
