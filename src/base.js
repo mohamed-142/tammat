@@ -17,7 +17,7 @@ export function isoToNum(s) {
 
 // What is written to the phone. Everything else in the state is only about the screen that is open.
 export const SAVED = ['onb', 'habits', 'done', 'cnt', 'dayOrd', 'tg', 'mt', 'et', 'theme', 'acc', 'fsz', 'wkStart', 'lang', 'auto', 'pvM', 'pvY', 'pxSeen', 'fdM', 'dgClosed',
-  'prCityId', 'prMethod', 'prAsr', 'prAdj', 'prSrc', 'prLocSet', 'lastOpen', 'ltSeen', 'npAsk', 'npDen'];
+  'prCityId', 'prMethod', 'prAsr', 'prAdj', 'prSrc', 'prLocSet', 'lastOpen', 'ltSeen', 'npAsk', 'npDen', 'prAt', 'prTravel', 'prTrSkip', 'appLock'];
 export const SETTINGS = ['tg', 'mt', 'et', 'theme', 'acc', 'fsz', 'wkStart', 'auto', 'prCityId', 'prMethod', 'prAsr', 'prAdj', 'prSrc', 'prLocSet'];
 
 const ANCHORS = ['none', 't', 'fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
@@ -159,7 +159,7 @@ export class Base extends Component {
   // The phone's back button: close what is on top, then return to today. False means nothing was left to close.
   goBack() {
     const s = this.state, root = document.querySelector('.app');
-    if (s.screen !== 'app') return false;
+    if (s.screen !== 'app' || s.locked) return false;
     const z = (el) => +el.style.zIndex || 0;
     const top = [...root.querySelectorAll('div')].filter((el) => /^(absolute|fixed)$/.test(el.style.position) && el.style.inset && z(el) >= 20).sort((a, b) => z(a) - z(b)).pop();
     if (top) { (top.querySelector('[data-back]') || top).click(); return true; }

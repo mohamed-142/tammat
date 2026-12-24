@@ -70,3 +70,18 @@ export const openNotifySettings = () => { if (Reminders) Reminders.openSettings(
 export const setReminders = async (items, done, texts) => { if (Reminders) await Reminders.set({ items, done, texts }); };
 export const takeMarks = async () => (Reminders ? (await Reminders.takeMarks()).keys : []);
 export const onMarked = (f) => { if (Reminders) Reminders.addListener('marked', f); };
+
+// ---- location and the app lock (android/.../PhonePlugin.java)
+const Phone = isNative ? registerPlugin('Phone') : null;
+// Where the phone is, rounded to about a kilometre. With ask = false it answers only if location was allowed before.
+export async function locate(ask) {
+  let p;
+  if (Phone) p = await Phone.locate({ ask });
+  else if (!ask) throw new Error('only when asked');
+  else p = await new Promise((ok, no) => navigator.geolocation.getCurrentPosition((g) => ok({ lat: g.coords.latitude, lng: g.coords.longitude }), (e) => no(new Error(e.code === 1 ? 'denied' : 'none')), { timeout: 15000, maximumAge: 6e5 }));
+  return { lat: Math.round(p.lat * 100) / 100, lng: Math.round(p.lng * 100) / 100, tz: Intl.DateTimeFormat().resolvedOptions().timeZone };
+}
+export const canLock = async () => (Phone ? (await Phone.canLock()).ok : true);
+export const unlock = async (title) => (Phone ? (await Phone.unlock({ title })).ok : true);
+// Hides the app's screen in the list of recent apps
+export const setPrivate = (on) => { if (Phone) Phone.setPrivate({ on }).catch(() => {}); };

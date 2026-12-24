@@ -2,7 +2,8 @@ import './fonts.css';
 import './app.css';
 import { h, render } from 'preact';
 import { SAVED, cleanHabit, dayNum, isoToNum, numToIso } from './base.js';
-import { isNative, leaveApp, load, notifyAllowed, onBackButton, onMarked, save, saveFile, setBars, setReminders, takeMarks } from './platform.js';
+import { isNative, leaveApp, load, locate, notifyAllowed, onBackButton, onMarked, save, saveFile, setBars, setPrivate, setReminders, takeMarks, unlock } from './platform.js';
+import { nearestPlace } from './places.js';
 import { applyMarks, planReminders } from './reminders.js';
 
 const LOAD = { ar: () => import('../.build/app.ar.js'), en: () => import('../.build/app.en.js') };
@@ -10,8 +11,10 @@ const phoneLang = () => ((navigator.language || 'ar').toLowerCase().startsWith('
 let app, saving = null, again = false;
 
 // Writes the whole record after every change; changes made while a write is running go into the next one.
+let hidden = false;
 function persist(state) {
   remindSoon();
+  if (!!state.appLock !== hidden) setPrivate((hidden = !!state.appLock));
   if (saving) { again = true; return saving; }
   const data = {}; SAVED.forEach((k) => { if (state[k] !== undefined) data[k] = state[k]; });
   saving = save({ data: { v: 1, ...data }, bks: state.bks || [] }).then(() => { saving = null; if (again) { again = false; persist(app.state); } },
@@ -39,7 +42,27 @@ async function checkPermission() {
   const ok = await notifyAllowed(), s = app.state, next = ok ? { npAsk: false, npDen: false } : s.npDen || s.npAsk === false ? { npAsk: false, npDen: true } : { npAsk: true, npDen: false };
   if (next.npAsk !== s.npAsk || next.npDen !== s.npDen) app.setState(next);
 }
-const onReturn = () => { collectMarks().catch(console.error); checkPermission().catch(console.error); remindSoon(); };
+const onReturn = () => { collectMarks().catch(console.error); checkPermission().catch(console.error); remindSoon(); lookAround().catch(console.error); };
+
+// ---- the lock: the opening screen stays until the phone's owner is recognised; tapping it asks again
+let asking = false, leftAt = 0;
+async function askUnlock() {
+  if (asking) return;
+  asking = true;
+  try { if (await unlock(app.L('افتح تمّت', 'Open Tammat'))) { leftAt = 0; app.setState({ locked: false, screen: app.state.onb ? 'app' : 'welcome' }); } } catch (e) { console.warn(e); }
+  asking = false;
+}
+
+// ---- travel: asks before changing the prayer city, and only when the city came from the phone's location
+async function lookAround() {
+  const s = app.state;
+  if (!(s.tg && s.tg.pray) || s.prSrc !== 'gps' || s.prTravel === false || !s.prAt || s.prTr) return;
+  const at = await locate(false).catch(() => null);
+  if (!at) return;
+  const to = nearestPlace(at.lat, at.lng), far = Math.hypot(at.lat - s.prAt.lat, (at.lng - s.prAt.lng) * Math.cos(at.lat * Math.PI / 180)) * 111 > 40;
+  if (far && to.id !== s.prCityId && to.id !== s.prTrSkip) app.setState({ prTr: { id: to.id, at } });
+  else if (!far && s.prTrSkip) app.setState({ prTrSkip: null });
+}
 
 async function readSaved() {
   const [data, bks] = await Promise.all([load('data'), load('bks')]);
@@ -78,24 +101,32 @@ function tick() {
   if (!app || document.visibilityState !== 'visible') return;
   if (app.refreshDay()) { app.setState({ day: 0, wk: 0, stW: null, selDay: null, calM: 0, ydHide: false, ydS: false, ydSeen: {}, cnS: null, ctOn: false, wdOff: null, jm: {} }); arrive(); } else app.forceUpdate();
 }
-function visible() { if (app && document.visibilityState === 'visible') { tick(); onReturn(); } }
+function visible() {
+  if (!app) return;
+  if (document.visibilityState !== 'visible') { if (!asking) leftAt = Date.now(); return; }
+  if (app.state.appLock && leftAt && Date.now() - leftAt > 6e4 && !app.state.locked) { app.setState({ locked: true }); askUnlock(); }
+  tick(); onReturn();
+}
 
 async function start(quick) {
   let saved = {}, failed = false;
   try { saved = await readSaved(); } catch (e) { failed = true; console.error(e); }
   const lang = saved.lang || phoneLang(), { Component } = await LOAD[lang]();
   document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  if (saved.appLock && !quick) saved.locked = true;
   if (quick) saved.screen = saved.onb ? 'app' : 'welcome';
   render(null, document.getElementById('app'));
-  render(h(Component, { saved, onChange: persist, onLang: async () => { await persist(app.state); await saving; const st = app.state.settings; await start(true); if (st) app.setState({ settings: true }); }, attach: (c) => { app = c; if (!isNative) window.__app = c; } }), document.getElementById('app'));
+  render(h(Component, { saved, onLocked: askUnlock, onChange: persist, onLang: async () => { await persist(app.state); await saving; const st = app.state.settings; await start(true); if (st) app.setState({ settings: true }); }, attach: (c) => { app = c; if (!isNative) window.__app = c; } }), document.getElementById('app'));
   if (failed) app.toast(app.L('تعذّر فتح بياناتك. أغلق التطبيق وافتحه من جديد.', 'Couldn’t open your data. Close the app and open it again.'), 'del');
   else { arrive(); onReturn(); }
+  if (saved.appLock) setPrivate((hidden = true));
+  if (saved.locked) askUnlock();
 }
 
 document.addEventListener('visibilitychange', visible);
 onMarked(() => { if (app) collectMarks().catch(console.error); });
 setInterval(tick, 20000);
 onBackButton(() => { if (!app.goBack()) leaveApp(); });
-new MutationObserver(() => { const el = document.querySelector('.app'); if (el) setBars(!el.dataset.splash && !el.dataset.dark); }).observe(document.getElementById('app'), { childList: true, subtree: true, attributes: true, attributeFilter: ['data-dark', 'data-splash'] });
+new MutationObserver(() => { const el = document.querySelector('.app'); if (el) setBars(el.dataset.splash !== 'true' && el.dataset.dark !== 'true'); }).observe(document.getElementById('app'), { childList: true, subtree: true, attributes: true, attributeFilter: ['data-dark', 'data-splash'] });
 if (!isNative && navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 start(false);

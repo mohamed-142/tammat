@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         SplashScreen.installSplashScreen(this);
         registerPlugin(RemindersPlugin.class);
+        registerPlugin(PhonePlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         // The app has its own text size setting, and its layout is measured for it

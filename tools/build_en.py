@@ -129,7 +129,6 @@ P("const nW = (n) => n === 1 ? 'عادة واحدة' : n === 2 ? 'عادتان' 
   "const nW = (n) => n === 1 ? '1 habit' : this.ar(n) + ' habits';")
 P("const dCount = (n) => n === 1 ? 'يوم واحد' : n === 2 ? 'يومان' : n <= 10 ? this.ar(n) + ' أيام' : this.ar(n) + ' يومًا';",
   "const dCount = (n) => n === 1 ? '1 day' : this.ar(n) + ' days';")
-P("h: cnt ? this.ar(cnt) + (cnt === 1 ? ' عادة' : ' عادات') : ''", "h: cnt ? this.ar(cnt) + (cnt === 1 ? ' habit' : ' habits') : ''")
 P("edDnSum: dnCount ? this.ar(dnCount) + (dnCount === 1 ? ' يوم' : ' أيام') : 'إضافة'", "edDnSum: dnCount ? this.ar(dnCount) + (dnCount === 1 ? ' day' : ' days') : 'Add'")
 P("selSub: fut ? 'يوم قادم' : !nOk ? (selD === TD ? 'لم تبدأ بعد' : 'بلا تسجيل') : this.ar(nOk) + ' من ' + this.ar(selHs.length) + ' عادات تمت'", "selSub: fut ? 'Upcoming day' : !nOk ? (selD === TD ? 'Not started yet' : 'Nothing logged') : this.ar(nOk) + ' of ' + this.ar(selHs.length) + ' habits done'")
 # cheer line
