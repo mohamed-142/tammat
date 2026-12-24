@@ -90,7 +90,7 @@ def comes(title, day, clock, name):
         time.sleep(3)
         if shown(title): print('reminder arrived:', name, flush=True); break
     else: shot('no-reminder'); print(sh('dumpsys alarm | grep -B2 -A8 tammat | head -60', ok=False)); raise SystemExit('No reminder: ' + name)
-    sh('cmd statusbar expand-notifications'); time.sleep(1); shot('reminder-' + name); tap('Clear all|مسح الكل', 5); sh('cmd statusbar collapse', ok=False); time.sleep(1)
+    sh('cmd statusbar expand-notifications'); find(title, 15); shot('reminder-' + name); print('reminder seen on the screen:', name, flush=True); tap('Clear all|مسح الكل', 5); sh('cmd statusbar collapse', ok=False); time.sleep(1)
 def tomorrow(n): return time.strftime('%m%d', time.localtime(time.mktime(time.strptime(year + day, '%Y%m%d')) + n * 86400 + 7200))
 def edit(): tap('^\\s*(Habits|العادات)\\s*$'); tap('Walk 20|مشي ٢٠'); tap('^Edit|^تعديل')
 # an edited time, closed at once after saving
