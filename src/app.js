@@ -165,13 +165,15 @@ export class Component extends Base {
     if (k === 'h') { let h = parseInt(this.en(tp.hs), 10) || 12; h = ((h - 1 + d + 12) % 12) + 1; this.setState({ tp: Object.assign({}, tp, { hs: this.ar(h), err: '' }) }); }
     else { let m = parseInt(this.en(tp.ms), 10) || 0; m = (m + d + 60) % 60; this.setState({ tp: Object.assign({}, tp, { ms: (m < 10 ? '٠' : '') + this.ar(m), err: '' }) }); }
   }
-  toast(msg, kind, undo) {
+  // Only for adding, deleting or editing habits, for backups, and for problems. Anything whose result is already on the screen needs none.
+  toast(msg, kind, undo, problem) {
     this.leafStop();
     this._undo = undo || null;
-    this.setState({ toast: msg, tk: kind || 'ok' });
+    this.setState({ toast: msg, tk: kind || 'ok', tLong: !!problem });
     clearTimeout(this._tt);
-    this._tt = setTimeout(() => { this._undo = null; this.setState({ toast: '' }); }, undo ? 4000 : 1600);
+    this._tt = setTimeout(() => { this._undo = null; this.setState({ toast: '' }); }, undo || problem ? 4000 : 1600);
   }
+  problem(msg, kind) { this.toast(msg, kind || 'remove', null, true); }
   ar(n) { return Number(n).toLocaleString('ar-EG', { useGrouping: false }); }
 
   dwN(n) { return n === 1 ? 'يوم واحد' : n === 2 ? 'يومان' : n <= 10 ? this.ar(n) + ' أيام' : this.ar(n) + ' يومًا'; }
@@ -229,11 +231,11 @@ export class Component extends Base {
     const fsVals = { fsList: FS.map(([k, l, v, px]) => { const on = k === fk; return { l, on: on ? 'true' : 'false', px, bg: on ? 'var(--sur)' : 'transparent', sh: on ? '0 1px 2px rgba(0,0,0,0.08)' : 'none', fw: on ? 700 : 500, pick: () => this.set({ fsz: k }) }; }) };
     return { ...fsVals, bkLast, wsName: WS[k], wsOpen: !!s.wsO, openWs: () => this.set({ wsO: true }),
       wsList: WS.map((l, i) => ({ l, on: i === k ? 'true' : 'false', sep: i ? '1px solid var(--bd)' : '0', rBd: i === k ? 'var(--acc)' : 'var(--bd)', rDot: i === k ? 'var(--acc)' : 'transparent', fw: i === k ? 600 : 400,
-        pick: () => { this.set({ wkStart: i, wsO: false, wk: 0, stW: null }); this.toast('يبدأ الأسبوع يوم ' + l, 'ok'); } })),
+        pick: () => { this.set({ wkStart: i, wsO: false, wk: 0, stW: null }); } })),
       
       lkShow: isNative, lkOn: s.appLock ? 'true' : 'false', lkBg: s.appLock ? 'var(--acc)' : 'var(--bd)', lkSide: s.appLock ? 'inset-inline-end' : 'inset-inline-start',
-      toggleLk: () => { canLock().then((ok) => { if (!ok && !s.appLock) return this.toast(this.L('فعّل قفل الشاشة أو البصمة من إعدادات الهاتف أولًا', 'Set up a screen lock or fingerprint in your phone’s settings first'), 'remove');
-        return unlock(this.L('تأكيد', 'Confirm')).then((yes) => { if (!yes) return; this.set({ appLock: !s.appLock }); this.toast(s.appLock ? 'أُلغي قفل التطبيق' : 'سيطلب التطبيق بصمتك عند فتحه', 'ok'); }); }); },
+      toggleLk: () => { canLock().then((ok) => { if (!ok && !s.appLock) return this.problem(this.L('فعّل قفل الشاشة أو البصمة من إعدادات الهاتف أولًا', 'Set up a screen lock or fingerprint in your phone’s settings first'));
+        return unlock(this.L('تأكيد', 'Confirm')).then((yes) => { if (!yes) return; this.set({ appLock: !s.appLock }); }); }); },
       pvLines: [this.L('عاداتك وسجلّك محفوظة على هاتفك. لا نرى منها شيئًا.', 'Your habits and history stay on your phone. We see none of it.'),
         this.L('موقعك، إن سمحت به، يُستخدم على هاتفك لحساب مواقيت الصلاة فقط.', 'Your location, if you allow it, is used on your phone only to work out prayer times.'),
         this.L('إن كان النسخ الاحتياطي من Google مفعّلًا على هاتفك، فقد يحفظ نسخة من بيانات التطبيق في حسابك أنت.', 'If Google backup is on, your phone may keep a copy of the app’s data in your own account.'),
@@ -264,7 +266,7 @@ export class Component extends Base {
   prTimes(s, off = 0) { const c = this.prCity(s), r = prayerMinutes(c, this.prMk(s, c), this.dt(off)), a = s.prAdj || {};
     const o = { fajr: r[0], sunrise: r[1], dhuhr: r[2], asr: this.prHan(s, c) ? r[6] : r[3], maghrib: r[4], isha: r[5] };
     Object.keys(a).forEach((k) => { o[k] += a[k]; }); return o; }
-  prayVals(s, tg, toast) {
+  prayVals(s, tg) {
     const X = this.prX(), c = this.prCity(s), mk = this.prMk(s, c), auto = !s.prMethod || s.prMethod === 'auto', PT = this.prTimes(s), han = this.prHan(s, c);
     const KEYS = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'], NOW = cityMinutes(c, this.now());
     const nextK = KEYS.find((k) => k !== 'sunrise' && PT[k] > NOW) || 'fajr';
@@ -274,8 +276,8 @@ export class Component extends Base {
     const hTxt = this.prLang() === 'ar' ? (dh === 1 ? 'ساعة' : dh === 2 ? 'ساعتين' : this.prDig(dh) + (dh <= 10 ? ' ساعات' : ' ساعة')) : dh + ' hr';
     const inTxt = X.nextIn + (dh ? hTxt + (dmm ? X.and_ + this.prDig(dmm) + ' ' + X.mn : '') : this.prDig(dmm) + ' ' + X.mn);
     const set = (o) => this.setState(o);
-    const pickCity = (id, src, at) => { const nc = placeById(id); set({ prCityId: id, prAt: at ? Object.assign({ id }, at) : null, prAdj: id === c.id ? s.prAdj : {}, prSrc: src, prLocSet: true, prWhere: false, prCityScr: false, prQ: '', prTr: null, tg: Object.assign({}, tg, { pray: true }) });
-      toast((src === 'gps' ? X.tGps : X.tCity) + this.prCName(nc), 'pray'); };
+    const stopFind = () => { this._find = null; return { prFind: false }; }; // an answer that comes after the person moved on is ignored
+    const pickCity = (id, src, at) => set({ ...stopFind(), prCityId: id, prAt: at ? Object.assign({ id }, at) : null, prAdj: id === c.id ? s.prAdj : {}, prSrc: src, prLocSet: true, prWhere: false, prCityScr: false, prQ: '', prTr: null, tg: Object.assign({}, tg, { pray: true }) });
     const q = this.prNorm(s.prQ);
     const hits = q ? findPlaces(q, (v) => this.prNorm(v)) : this.prD().C.filter((x) => ['makkah', 'cairo', 'dubai', 'istanbul', 'london', 'newyork'].indexOf(x.id) >= 0);
     const radio = (on) => ({ on: on ? 'true' : 'false', rBd: on ? 'var(--acc)' : 'var(--bd)', rDot: on ? 'var(--acc)' : 'transparent', fw: on ? 600 : 400 });
@@ -284,7 +286,7 @@ export class Component extends Base {
     const adj = s.prAdj || {}, anyAdj = Object.keys(adj).some((k) => adj[k]);
     const offIfNew = () => (s.prLocSet ? {} : { tg: Object.assign({}, tg, { pray: false }) });
     const trTo = s.prTr ? placeById(s.prTr.id) : c, swOn = s.prTravel !== false;
-    const sw = { w: this.swipe(() => set(Object.assign({ prWhere: false }, offIfNew()))), m: this.swipe(() => set({ prMeth: false, prMAll: false })), a: this.swipe(() => set({ prAdjO: false })), l: this.swipe(() => set({ langO: false })) };
+    const sw = { w: this.swipe(() => set(Object.assign({ prWhere: false }, stopFind(), offIfNew()))), m: this.swipe(() => set({ prMeth: false, prMAll: false })), a: this.swipe(() => set({ prAdjO: false })), l: this.swipe(() => set({ langO: false })) };
     return {
       prTx: X, prSw: sw, prNextK: nextK, prIc: { fajr: nextK === 'fajr', dhuhr: nextK === 'dhuhr', asr: nextK === 'asr', maghrib: nextK === 'maghrib', isha: nextK === 'isha' },
       prNextLabel: X.names[KEYS.indexOf(nextK)] + ' ' + this.prClock(nextAt), prNextIn: ' · ' + inTxt,
@@ -304,12 +306,13 @@ export class Component extends Base {
       prGrid: KEYS.map((k, i) => { const nx = k === nextK; return { n: X.names[i], t: this.prClock(PT[k]), bg: nx ? 'var(--soft)' : 'var(--bg)', nf: nx ? 'var(--acc)' : 'var(--mut)', fw: nx ? 600 : 400 }; }),
       prByGps: s.prSrc === 'gps', prTravelSwBg: swOn ? 'var(--acc)' : 'var(--bd)', prTravelKnob: swOn ? 'auto' : '3px', prTravelKnobE: swOn ? '3px' : 'auto', prTravelOn: swOn ? 'true' : 'false', prTravelToggle: () => set({ prTravel: !swOn }),
       prWhereOpen: !!s.prWhere, prPickCity: () => set({ prWhere: false, prCityScr: true, prQ: '' }),
-      prUseGps: () => { if (this._loc) return; this._loc = true; const wait = () => { if (!this._loc) return; toast(this.L('نحدّد موقعك…', 'Finding your location…'), 'pray'); setTimeout(wait, 1500); }; wait();
-        locate(true).then((at) => { this._loc = false; pickCity(nearestPlace(at.lat, at.lng, at.tz).id, 'gps', at); }, (e) => { this._loc = false; set({ prWhere: false, prCityScr: true, prQ: '' });
-          toast(e && e.message === 'denied' ? this.L('لم يُسمح بالموقع. اختر مدينتك من القائمة.', 'Location isn’t allowed. Choose your city from the list.') : this.L('تعذّر تحديد الموقع. اختر مدينتك من القائمة.', 'Couldn’t find your location. Choose your city from the list.'), 'remove'); }); },
+      prFind: !!s.prFind, prFindNot: !s.prFind, prFindT: this.L('نحدّد موقعك…', 'Finding your location…'),
+      prUseGps: () => { if (this._find) return; const run = this._find = {}; set({ prFind: true });
+        locate(true).then((at) => { if (this._find === run) pickCity(nearestPlace(at.lat, at.lng, at.tz).id, 'gps', at); }, (e) => { if (this._find !== run) return; set({ ...stopFind(), prWhere: false, prCityScr: true, prQ: '' });
+          this.problem(e && e.message === 'denied' ? this.L('لم يُسمح بالموقع. اختر مدينتك من القائمة.', 'Location isn’t allowed. Choose your city from the list.') : this.L('تعذّر تحديد الموقع. اختر مدينتك من القائمة.', 'Couldn’t find your location. Choose your city from the list.')); }); },
       prTrOpen: !!s.prTr, prTrBody: X.trB1 + this.prCName(trTo) + X.trB2, prTrSub: auto ? X.trS + this.prMName(trTo.m) : '', prTrSubOn: auto && trTo.m !== c.m, prTrSubOff: !(auto && trTo.m !== c.m),
       prTrYes: () => pickCity(trTo.id, 'gps', s.prTr.at), prTrNo: () => set({ prTr: null, prTrSkip: trTo.id }), prTrNoTxt: X.trNo + this.prCName(c),
-      prCityOpen: !!s.prCityScr, closeCity: () => set(Object.assign({ prCityScr: false, prQ: '' }, offIfNew())), prQ: s.prQ || '', prQin: (e) => set({ prQ: e.target.value }),
+      prCityOpen: !!s.prCityScr, closeCity: () => set(Object.assign({ prCityScr: false, prQ: '' }, stopFind(), offIfNew())), prQ: s.prQ || '', prQin: (e) => set({ prQ: e.target.value }),
       prResTitle: q ? X.results : X.suggested, prHasRes: hits.length > 0, prNoRes: !!q && !hits.length,
       prResults: hits.map((x) => ({ n: this.prCName(x), sub: this.prLang() === 'en' ? x.cen : x.car, cur: x.id === c.id ? 'true' : 'false', isCur: x.id === c.id && !!s.prLocSet, fw: x.id === c.id && s.prLocSet ? 600 : 500, pick: () => pickCity(x.id, 'manual') })),
       prMethOpen: !!s.prMeth, closeMeth: () => set({ prMeth: false, prMAll: false }),
@@ -354,7 +357,7 @@ export class Component extends Base {
       return { l, sub, on, op: dis ? 0.45 : 1, swBg: on ? 'var(--acc)' : 'var(--bd)', swSide: on ? 'inset-inline-end' : 'inset-inline-start',
         toggle: () => { if (!dis) this.setState({ tg: Object.assign({}, tg, { [k]: !on }) }); } }; };
     const tgCal = [mkTg('pray', 'مواقيت الصلاة', 'ربط العادات بالصلاة وإظهار الصلاة القادمة'), mkTg('hijri', 'التاريخ الهجري', 'تحت التاريخ، مع سطر عند اقتراب رمضان')];
-    const PV = this.prayVals(s, tg, (m, k) => this.toast(m, k));
+    const PV = this.prayVals(s, tg);
     if (!tg.pray) tgCal[0].toggle = () => { this.setState({ tg: Object.assign({}, tg, { pray: true }) }); if (!s.prLocSet) this.setState({ prWhere: true }); };
     const mt = s.mt || '08:00', et = s.et || '22:00';
     const withTime = (o, k, tm, key, aria) => Object.assign(o, { hasTime: true, tm, tmTxt: this.fmt(tm), tmT: this.ftT(tm), tmP: this.ftP(tm), off: !tg.notif || !tg[k], aria, openTp: () => this.openTp(key, tm, aria) });
@@ -388,7 +391,7 @@ export class Component extends Base {
         isWt: !!wt && !wGold, wGold, wtTxt: wt ? (wn ? this.ar(Math.min(wn, wt)) + ' من ' : 'الهدف ') + this.ar(wt) + ' هذا الأسبوع' : '', wGoldTxt: wGold ? this.ar(wt) + ' من ' + this.ar(wt) + (wRun > 1 ? ' · ' + wkTxt(wRun) : '') : '',
         wtDots: wt ? Array.from({ length: wt }, (_, q) => ({ c: q < wn ? (wGold ? 'var(--gold)' : 'var(--acc)') : 'var(--bd)' })) : [], notWt: !wt || !wGold,
         isCnt: ic, notCnt: !ic && !wGold, cntTxt: ic ? cntSub(day, h) : '', cntFg: d ? 'inherit' : 'var(--ink)', cntW: ic ? Math.min(100, Math.round(cv / h.target * 100)) : 0, plusShow: ic && !d && canLog, seenDone: !canLog && d && !wGold, seenNot: !canLog && !d && !wGold,
-        plusAria: 'أضف إلى ' + nm, openCnt: () => { if (!canLog) return this.toast(day > 0 ? 'لم يأتِ هذا اليوم بعد. يمكنك التسجيل لليوم وأمس فقط' : 'يمكنك التسجيل لليوم وأمس فقط', 'remove'); openCnt(day, h); },
+        plusAria: 'أضف إلى ' + nm, openCnt: () => { if (canLog) openCnt(day, h); },
         openLink: () => openUrl(h.link),
         when: this.whenTxt(h, tg.pray),
         boxBg: d ? 'var(--acc)' : 'transparent', boxBd: d ? 'var(--acc)' : 'var(--bd)',
@@ -511,7 +514,7 @@ export class Component extends Base {
     const curMode = ed ? (isPrayA(ed.a) ? (tg.pray ? 'p' : 'none') : ed.a) : 'none';
     const edModes = ed ? modesD.map(([k, l]) => { const on = curMode === k; const c = on ? ON : OFF;
       return { l, on, bg: c.bg, fg: c.fg, bd: c.bd, pick: () => {
-        if (k === 'p' && !tg.pray) { this.set({ tg: Object.assign({}, tg, { pray: true }) }); if (!s.prLocSet) this.set({ prWhere: true }); else this.toast('فُعّلت مواقيت الصلاة · ' + this.prCName(this.prCity(s)), 'pray'); }
+        if (k === 'p' && !tg.pray) { this.set({ tg: Object.assign({}, tg, { pray: true }) }); if (!s.prLocSet) this.set({ prWhere: true }); }
         updEd({ a: k === 'p' ? (isPrayA(ed.a) ? ed.a : 'fajr') : k }); } }; }) : [];
     const eo = ed ? this.sOff(ed) : 0;
     const STEPS = [-30, -20, -10, -5, 0, 5, 10, 20, 30];
@@ -711,7 +714,7 @@ export class Component extends Base {
     // any day but today: the ring turns into the way back, and a line under it says what day this is
     const awV = (() => { const none = !todayList.length, t0 = WDa[dt(0).getDay()] + ' ' + this.ar(dt(0).getDate());
       const T = day === 1 ? this.L('هذا يوم غد', 'This is tomorrow') : day > 1 ? this.L('هذا يوم قادم', 'This day is ahead') : day === -1 ? this.L('هذا يوم أمس', 'This is yesterday') : firstOff == null || day < firstOff ? this.L('قبل أن تبدأ', 'Before you started') : this.L('هذا يوم مضى', 'This day has passed');
-      const sub = none ? this.L('لا عادات في هذا اليوم', 'No habits on this day') : day === 1 ? this.L('التسجيل يفتح غدًا', 'You can log it tomorrow') : day > 1 ? this.L('التسجيل يفتح في يومه', 'You can log it when it comes') : day === -1 ? this.L('ما زال بإمكانك التسجيل فيه', 'You can still log it') : this.L('للعرض فقط', 'View only');
+      const sub = none ? this.L('لا عادات في هذا اليوم', 'No habits on this day') : day === 1 ? this.L('التسجيل يفتح غدًا', 'You can log it tomorrow') : day > 1 ? this.L('التسجيل يفتح في يومه', 'You can log it when it comes') : day === -1 ? this.L('ما زال بإمكانك التسجيل فيه', 'You can still log it') : this.L('التسجيل لليوم وأمس فقط', 'You can only log today and yesterday');
       return { awN: none || day === 0 || day === -1 ? '' : day > 0 ? nW(actDay.length) : this.L('تمت ' + this.ar(nDone) + ' من ' + this.ar(actDay.length), nDone + ' of ' + actDay.length + ' done'), dayAway: day !== 0, dayHere: day === 0, awT: T, awSub: sub, awA: this.L('عد إلى', 'Back to'), awB: this.L('اليوم', 'Today'), awC: t0, awAria: this.L('عد إلى اليوم، ', 'Back to today, ') + t0,
         awGo: (e) => { const sc = e.currentTarget.closest('.app').querySelector('.sc'); if (sc) sc.scrollTop = 0; this.set({ day: 0, stW: null, tdCmp: false }); },
         prPill: !!tg.pray && day >= 0, prPillA: day === 0 ? PV.prNextAria : this.L('مواقيت ', 'Prayer times, ') + gS(day), prPillT: day === 0 ? PV.prNextLabel : this.L('فجر ' + WDa[dt(day).getDay()], WDa[dt(day).getDay()] + ' Fajr') + ' ' + this.prClock(dayPT.fajr), prPillIn: day === 0 ? PV.prNextIn : '', prPillIc: day === 0 ? PV.prIc : { fajr: true },
@@ -728,7 +731,7 @@ export class Component extends Base {
       else if (st.n === 1 && isDone(0, h)) { let before = false; for (let o = -1; o > -120 && !before; o--) if (sched(o, h) && isDone(o, h)) before = true; r.stk = before ? 'بداية جديدة' : 'بداية موفقة'; }
       r.stkOn = !!r.stk; r.stkSh = r.stkOn && st.n >= 2 && st.pOff != null && st.pOff >= -7;
       r.openSh = (e) => { if (e && e.stopPropagation) e.stopPropagation(); this.set({ pxS: { id: h.id, off: st.pOff } }); }; });
-    todayList.forEach((r) => { r.tap = () => { if (r.locked) return this.toast(day > 0 ? 'لم يأتِ هذا اليوم بعد. يمكنك التسجيل لليوم وأمس فقط' : 'يمكنك التسجيل لليوم وأمس فقط', 'remove'); if (r.isCnt && !r.wGold) r.openCnt(); else r.toggle(); }; r.key = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); r.tap(); } };
+    todayList.forEach((r) => { r.tap = () => { if (r.locked) return; if (r.isCnt && !r.wGold) r.openCnt(); else r.toggle(); }; r.key = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); r.tap(); } };
       r.openLink0 = r.openLink; r.openLink = (e) => { if (e && e.stopPropagation) e.stopPropagation(); r.openLink0(); };
       if (r.cls === 'hjust' && r.stkOn && r.stkN >= 2) r.stk = (r.stkN === 2 ? 'يوم' : this.ar(r.stkN - 1)) + ' ← ' + r.stk; });
     // a finished row stays in its own slot (hidden) so the rows around it keep their place while it moves
@@ -826,7 +829,7 @@ export class Component extends Base {
           fdNo: !n, fdAbg: n ? 'var(--acc)' : 'var(--sur2)', fdAfg: n ? 'var(--acct)' : 'var(--mut)', fdAddT: n ? this.L('أضف ' + nWa(n) + ' وابدأ', 'Add ' + nWa(n) + ' and start') : this.L('اختر عادة واحدة على الأقل', 'Choose at least one habit'),
           fdAdd: () => { if (!n) return; const at = Date.now(), add = pick.map((x) => this.pkHabit(x.p, x.it, x.i, x.k + 'x' + at)), pray = add.some((h) => h.a !== 'none') && !tg.pray;
             this.set({ habits: habits.concat(add), fdP: {}, fdO: false, ...(pray ? { tg: Object.assign({}, tg, { pray: true }), ...(s.prLocSet ? {} : { prWhere: true }) } : {}) });
-            this.toast(this.L('أُضيفت ' + nW(n), 'Added ' + nWa(n)), 'ok', () => this.set({ habits, fdP: P })); } }; })(),
+            this.toast(this.L('أُضيفت ' + nW(n), 'Added ' + nWa(n)), 'ok', () => this.set({ habits, fdP: P, ...(this.state.prLocSet ? {} : { tg, prWhere: false }) })); } }; })(),
       todayPend: tPend, todayDone: tDone, hasPend: nPend > 0, hasDoneG: tDone.length > 0, dgOpen, dgRot: dgOpen ? 180 : 0, dgNTxt: this.ar(tDone.length), dgT: day === 0 ? 'أنجزتها اليوم' : day === -1 ? 'أنجزتها أمس' : 'أنجزتها', dgToggle: () => this.set({ dgClosed: dgOpen }),
       discardEditor, sw, wkHd: dlR.map((l) => ({ l })),
       roOn: !!s.ro, roOff: !s.ro, roLabel: s.ro ? 'تم' : 'ترتيب', roBg: s.ro ? 'var(--acc)' : 'var(--sur)', roFg: s.ro ? 'var(--acct)' : 'var(--ink)', roBd: s.ro ? '0' : '1px solid var(--bd)',
@@ -840,7 +843,7 @@ export class Component extends Base {
           rdSw: () => { if (!rdIsDay) return; if (rdCust) return this.set({ roConf: true }); this.set({ dayOrd: Object.assign({}, dOrd, { [rd]: vis0.map((h) => h.id) }) }); },
           roConf: !!s.roConf, stopP: (e) => e.stopPropagation(), rdConfT: 'إعادة ' + nm + ' إلى الترتيب الأساسي؟',
           rdConfNo: () => this.set({ roConf: false }),
-          rdConfYes: () => { const n = Object.assign({}, dOrd); delete n[rd]; this.set({ dayOrd: n, roConf: false }); this.toast('عاد ' + nm + ' إلى الترتيب الأساسي', 'ok'); },
+          rdConfYes: () => { const n = Object.assign({}, dOrd); delete n[rd]; this.set({ dayOrd: n, roConf: false }); },
           rdItems: ['b', 0, 1, 2, 3, 4, 5, 6].map((v, i) => { const on = v === rd, c = v !== 'b' && !!dOrd[v];
             return { n: v === 'b' ? 'الأساسي' : DN[v], on, sep: i === 1, ck: on ? '✓' : '', bg: on ? 'var(--soft)' : 'transparent', fg: on ? 'var(--acc)' : 'var(--ink)', fw: on ? 700 : 500,
               cust: c, base: v === 'b', pick: pick(v) }; }) }; })(),
@@ -892,8 +895,7 @@ export class Component extends Base {
         const stepsFor = (tgt, st) => st && st < tgt && tgt % st === 0 ? [st] : [1].concat(tgt > 10 ? [10] : [], tgt > 400 ? [50] : [], tgt > 800 ? [100] : []); // never offer a step as big as the target
         const cs = s.cnS, ch = cs ? habits.find((x) => x.id === cs.id) : null, coff = cs ? cs.off : 0, cv = ch ? cntOf(coff, ch) : 0;
         const close = () => this.set({ cnS: null, ctOn: false, cnTxt: '', cnOver: false });
-        const okT = coff === -1 ? 'تمت لأمس: ' : 'تمت: ';
-        const finish = (delay) => { const nm = ch.name; clearTimeout(this._cnFin); this._cnFin = setTimeout(() => { const c = this.state.cnS; if (c && c.id === ch.id && c.off === coff) close(); this.markJust(ch.id, coff); this.toast(okT + nm, 'ok'); }, delay); }; // closes only the sheet it belongs to
+        const finish = (delay) => { clearTimeout(this._cnFin); this._cnFin = setTimeout(() => { const c = this.state.cnS; if (c && c.id === ch.id && c.off === coff) close(); this.markJust(ch.id, coff); }, delay); }; // closes only the sheet it belongs to
         const typed = String(s.cnTxt || ''), typedN = parseInt(typed, 10);
         const edge = () => { let S = null; return { ts: (e) => { const r = e.currentTarget.getBoundingClientRect(), x = e.touches[0].clientX; S = (x - r.left < 28 || r.right - x < 28) ? { x, y: e.touches[0].clientY, l: x - r.left < 28 } : null; },
           tm: (e) => { if (!S) return; const dx = e.touches[0].clientX - S.x; if (Math.abs(e.touches[0].clientY - S.y) < 60 && (S.l ? dx : -dx) > 70) { S = null; this._ctSkip = true; close(); } }, te: () => { S = null; } }; };
@@ -914,7 +916,7 @@ export class Component extends Base {
           cnInput: typed, cnTypeIn: (e) => { const d = this.en(e.target.value).replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '').slice(0, 6); this.set({ cnTxt: d, cnOver: false }); },
           cnTypeKey: (e) => { if (e.key === 'Enter') { e.preventDefault && e.preventDefault(); typeGo(); } }, cnTypeGo: typeGo, cnTypeOff: !typed, cnTypeOp: typed ? 1 : 0.45, cnOverShow: !!ch && !!s.cnOver, cnOverTxt: ch ? 'أكبر عدد ممكن هو ' + this.ar(ch.target) + '. اكتب رقمًا أصغر.' : '',
           cnDone: !!ch && cv >= ch.target, cnNotDone: !ch || cv < ch.target, cnPh: ch && cv >= ch.target ? 'صحّح العدد إن لزم' : 'اكتب العدد بنفسك',
-          cnAllTxt: 'أكملت الكل', cnAllAria: ch ? 'أكملت الكل، ' + this.ar(ch.target) : '', cnAll: () => { if (!ch) return; setCnt(coff, ch, Math.max(cv, ch.target)); close(); this.markJust(ch.id, coff); this.toast(okT + ch.name, 'ok'); },
+          cnAllTxt: 'أكملت الكل', cnAllAria: ch ? 'أكملت الكل، ' + this.ar(ch.target) : '', cnAll: () => { if (!ch) return; setCnt(coff, ch, Math.max(cv, ch.target)); close(); this.markJust(ch.id, coff); },
           cnCount: () => this.set({ ctOn: true }), cnCanCount: !!ch && !ch.step,
           ctDeg: ch ? Math.round(Math.min(1, cv / ch.target) * 360) : 0, ctOf: ch ? (cv ? 'من ' : 'الهدف ') + this.ar(ch.target) : '', ctPop: s.ctPop ? 'ctpop' : 'ctpop2',
           ctHint: ch && cv >= ch.target ? 'وصلت للهدف، أحسنت' : 'المس الشاشة للعدّ',
@@ -975,14 +977,13 @@ export class Component extends Base {
           rmNote: m === 'none' ? 'هذه العادة في أي وقت. لتغيير ساعة الإشعار افتح «تعديل».' : 'الإشعار يأتي في وقت العادة نفسه. لتغيير الوقت افتح «تعديل».',
           rmTog: () => this.set({ rmS: { id: h.id, on: !on } }), rmClose: close,
           rmSave: () => { if (on === !!h.remind) return close(); const ask = on && tg.notif && (s.npAsk || s.npDen);
-            this.set({ rmS: null, habits: habits.map((x) => x.id === h.id ? Object.assign({}, x, { remind: on }) : x), npSh: ask, npId: ask ? h.id : null });
-            if (!ask) this.toast((on ? 'شغّلت تذكير: ' : 'أوقفت تذكير: ') + h.name, on ? 'ok' : 'remove', () => this.set({ habits })); } }; })(),
+            this.set({ rmS: null, habits: habits.map((x) => x.id === h.id ? Object.assign({}, x, { remind: on }) : x), npSh: ask, npId: ask ? h.id : null }); } }; })(),
       ...(() => { const h = s.finS && habits.find((x) => x.id === s.finS); if (!h) return { finOpen: false };
         return { finOpen: true, finAsk: 'أنهيت «' + h.name + '»؟', finNo: () => this.set({ finS: null }),
           finYes: () => { this.set({ finS: null, hbOpen: null, edit: null, edTgRaw: null, edTgBad: false, linkOpen: false, dnOpen: false, habits: habits.map((x) => x.id === h.id ? Object.assign({}, x, { forever: true, foreverOn: this.iso(0) }) : x) });
             this.toast('أنهيت: ' + h.name, 'done', () => this.set({ habits })); } }; })(),
-      npShYes: () => { this.set({ npSh: false, npId: null, npAsk: false }); askToNotify().then((ok) => { if (ok) { this.set({ npDen: false }); return this.toast('سمحت بالتنبيهات', 'ok'); }
-        this.set({ npDen: true, habits: noRemind(this.state.habits) }); this.toast('اسمح بالتنبيهات من إعدادات الهاتف أولًا', 'remove'); }); },
+      npShYes: () => { this.set({ npSh: false, npId: null, npAsk: false }); askToNotify().then((ok) => { if (ok) return this.set({ npDen: false });
+        this.set({ npDen: true, habits: noRemind(this.state.habits) }); this.problem('اسمح بالتنبيهات من إعدادات الهاتف أولًا'); }); },
       npAllow: openNotifySettings,
       npShNo: () => { this.set({ npSh: false, npId: null, npAsk: false, npDen: true, habits: noRemind(habits) }); },
       edRemNeedsTime: !!(ed && ed.remind && tg.notif && curMode === 'none'), edRtmT: this.ftT(ed && ed.rtm || '20:00'), edRtmP: this.ftP(ed && ed.rtm || '20:00'),
@@ -995,7 +996,7 @@ export class Component extends Base {
       closeEditor: () => { const n = parseInt(s.edTgRaw, 10); if (s.edTgRaw != null && n > 10000) return this.set({ edTgBad: true }); this.set({ edit: null, linkOpen: false, dnOpen: false, confirmDel: false, edTgRaw: null, edTgBad: false }); },
       showBackup: !!s.backup, openBackup: () => this.set({ backup: true }), closeBackup: () => this.set({ backup: false }),
       autoOn: s.auto !== false, autoBg: s.auto !== false ? 'var(--acc)' : 'var(--bd)', autoSide: s.auto !== false ? 'inset-inline-end' : 'inset-inline-start', toggleAuto: () => { const on = s.auto === false; if (!on) return this.set({ auto: false }); const data = this.backupData(habits, done, cnt);
-        this.set({ auto: true, bks: [this.snapBk(data, JSON.stringify(data, null, 2).length, true)].concat(s.bks || []).slice(0, 10) }); this.toast('حُفظت أول نسخة تلقائية، والتالية يوم الجمعة', 'ok'); },
+        this.set({ auto: true, bks: [this.snapBk(data, JSON.stringify(data, null, 2).length, true)].concat(s.bks || []).slice(0, 10) }); },
       backups: (s.bks || []).map((b, i) => { const d = new Date(b.at), now = new Date(), same = d.toDateString() === now.toDateString(), WDn = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'], MNn = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
         const hh = d.getHours(), tm = this.ar(hh % 12 || 12) + ':' + (d.getMinutes() < 10 ? this.ar(0) : '') + this.ar(d.getMinutes()) + (hh < 12 ? ' ص' : ' م');
         return { t: same ? 'اليوم ' + tm : WDn[d.getDay()] + ' ' + this.ar(d.getDate()) + ' ' + MNn[d.getMonth()] + ' · ' + tm, sub: (b.auto ? 'نسخة تلقائية' : 'نسخة يدوية') + ' · ' + nW(b.data.habits.length) + ' · ' + this.ar(Math.max(0.1, b.size / 1024).toFixed(1)) + ' ك.ب', sep: i ? '1px solid var(--bd)' : '0',
@@ -1005,7 +1006,7 @@ export class Component extends Base {
       doExport: () => { const d = new Date(), pad = (x) => (x < 10 ? '0' : '') + x, fn = 'tammat-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.json';
         const data = this.backupData(habits, done, cnt), txt = JSON.stringify(data, null, 2);
         saveFile(fn, txt).then((where) => { this.set({ bks: [this.snapBk(data, txt.length, false)].concat(this.state.bks || []).slice(0, 10) });
-          this.toast(where === 'documents' ? this.L('حُفظ في ملفات الهاتف: Documents/Tammat', 'Saved to your phone: Documents/Tammat') : 'حُفظ الملف: ' + fn, 'ok'); }, () => this.toast('تعذّر حفظ الملف. حاول مرة أخرى.', 'del')); },
+          this.toast(where === 'documents' ? this.L('حُفظ في ملفات الهاتف: Documents/Tammat', 'Saved to your phone: Documents/Tammat') : 'حُفظ الملف: ' + fn, 'ok'); }, () => this.problem('تعذّر حفظ الملف. حاول مرة أخرى.', 'del')); },
       onImport: (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
         const rd = new FileReader(); rd.onload = () => { const data = this.parseBackup(rd.result);
           if (!data) return this.set({ imp: { name: f.name, ok: false, n: 0 } });
@@ -1027,7 +1028,7 @@ export class Component extends Base {
       showSettings: !!s.settings, closeSettings: () => this.set({ settings: false }), isDarkNow: darkNow, isLightNow: !darkNow, themeAria: darkNow ? 'الوضع الفاتح' : 'الوضع الغامق', flipTheme: () => this.set({ theme: darkNow ? 'light' : 'dark' }),
       showFin: !!F, bT: F ? this.L('أنهيت: ', 'Finished: ') + F.name : '', bD: F ? F.d : '', closeFin: () => this.set({ fin: 0 }),
       ...PV, ...this.setVals(s), ...BR, fNotif: FEATURES.notif, langOpen: !!s.langO, lgAr: this.prLang() === 'ar', lgEn: this.prLang() !== 'ar', lgArN: '\u0627\u0644\u0639\u0631\u0628\u064a\u0629', lgCur: this.prLang() === 'ar' ? '\u0627\u0644\u0639\u0631\u0628\u064a\u0629' : 'English', setAr: () => this.setLang('ar'), setEn: () => this.setLang('en'), appVer: this.prDig(VERSION), openLang: () => this.set({ langO: true }), closeLang: () => this.set({ langO: false }),
-      tabs, hasPray: !!tg.pray, showHijri: !!tg.hijri, ...(() => { let n = 0; if (tg.hijri && day === 0 && this.hMonOf(0) !== 9) for (let q = 1; q <= 30 && !n; q++) if (this.hMonOf(q) === 9) n = q; return { showRam: n > 0, ramT: n === 1 ? 'رمضان غدًا، بإذن الله' : 'رمضان بعد ' + this.dwA(n) + ' تقريبًا' }; })(), tgCal, tgNotif, toastB: s.backup || s.lib || s.edit != null || s.fin || s.settings || s.prOpen || s.prCityScr || screen !== 'app' ? 28 : 96, hasToast: !!s.toast, tkOk: s.tk === 'ok', tkDel: s.tk === 'del', tkRemove: s.tk === 'remove', tkDone: s.tk === 'done', tkLink: s.tk === 'link', tkShare: s.tk === 'share', tkPray: s.tk === 'pray',
+      tabs, hasPray: !!tg.pray, showHijri: !!tg.hijri, ...(() => { let n = 0; if (tg.hijri && day === 0 && this.hMonOf(0) !== 9) for (let q = 1; q <= 30 && !n; q++) if (this.hMonOf(q) === 9) n = q; return { showRam: n > 0, ramT: n === 1 ? 'رمضان غدًا، بإذن الله' : 'رمضان بعد ' + this.dwA(n) + ' تقريبًا' }; })(), tgCal, tgNotif, toastB: s.prWhere ? 12 : s.backup || s.lib || s.edit != null || s.fin || s.settings || s.prOpen || s.prCityScr || screen !== 'app' ? 28 : 96, hasToast: !!s.toast, toastWs: s.tLong ? 'normal' : 'nowrap', toastR: s.tLong ? 22 : 99, tkOk: s.tk === 'ok', tkDel: s.tk === 'del', tkRemove: s.tk === 'remove', tkDone: s.tk === 'done', tkLink: s.tk === 'link', tkShare: s.tk === 'share',
       tIconBg: { ok: 'var(--acc)', pray: 'var(--acc)', del: '#d9442f', remove: '#8a877e', done: 'var(--gold)', link: '#5b7f9e', share: '#5b7f9e' }[s.tk] || 'var(--acc)',
       hasUndo: !!(s.toast && this._undo), undo: () => { const u = this._undo; this._undo = null; clearTimeout(this._tt); this.set({ toast: '' }); if (u) u(); }, toast: s.toast || ''
     };

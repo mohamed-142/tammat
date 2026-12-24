@@ -36,6 +36,7 @@ body{margin:0}
 @media (prefers-reduced-motion: reduce){.dcard{transition:none}.dfade,.ckpop,.ctpop,.ctpop2{animation:none}.ydout{animation-duration:.01s}}
 .hbo{animation:hbo .2s ease-out}@keyframes hbo{from{opacity:0;transform:translateY(-6px)}}
 .tst{animation:tin .18s ease-out}@keyframes tin{from{opacity:0;transform:translateY(8px)}}
+.spin{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion: reduce){.spin{animation-duration:3s}}
 @property --md{syntax:"<angle>";inherits:false;initial-value:0deg}
 .mdring{transition:--md .45s ease}
 .hrow:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
@@ -74,3 +75,4 @@ body{background:#f6f5f1}
 @media (prefers-reduced-motion: reduce){.tnew,.lfc{animation:none}}
 .shup{animation:shup .28s cubic-bezier(.2,.8,.2,1)}@keyframes shup{from{transform:translateY(100%)}}
 @media (prefers-reduced-motion: reduce){.shup{animation:none}}
+@media (max-height:700px){.goal svg{width:96px;height:96px}}
