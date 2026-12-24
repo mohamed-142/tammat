@@ -30,9 +30,17 @@ function plan() {
   if (!app) return;
   const s = app.state, done = Object.keys(s.done || {}).filter((k) => s.done[k] && (k.startsWith(app.iso(0)) || k.startsWith(app.iso(-1))));
   setReminders(planReminders(app), done, { done: app.L('تمّت', 'Done'), later: app.L('بعد ساعة', 'In 1 hour'), channel: app.L('تذكير العادات', 'Habit reminders') }).catch((e) => console.error(e));
-  // the first habit with a reminder is the moment to ask for the phone's permission
-  const h = (s.habits || []).find((x) => x.remind && !x.forever);
-  if (h && s.npAsk && !s.npSh && s.screen === 'app' && s.edit == null && !s.lib && !s.prWhere && !s.prCityScr && !s.settings && !s.cnS) { if (s.toast) setTimeout(remindSoon, 700); else app.setState({ npSh: true, npId: h.id }); } // not under a hint that can still be undone
+  askSoon();
+}
+// The first habit with a reminder is the moment to ask for the phone's permission. While another sheet is open, or a hint
+// that can still be undone, it waits: closing those changes nothing that is saved, so no new plan would come to ask.
+let askTimer = 0;
+function askSoon() {
+  clearTimeout(askTimer);
+  const s = app.state, h = (s.habits || []).find((x) => x.remind && !x.forever);
+  if (!h || !s.npAsk || s.npSh) return;
+  if (s.screen !== 'app' || s.edit != null || s.lib || s.prWhere || s.prCityScr || s.settings || s.cnS || s.toast) askTimer = setTimeout(askSoon, 500);
+  else app.setState({ npSh: true, npId: h.id });
 }
 async function collectMarks() {
   const keys = await takeMarks();
