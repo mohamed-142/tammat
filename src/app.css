@@ -63,3 +63,4 @@ body{background:#f6f5f1}
 /* the header of a day that can only be looked at */
 .app{--away:#e7e4dc;--dotN:#bdb8a9}.app.dark{--away:#2a2e2b;--dotN:#5c6562}@media (prefers-color-scheme: dark){.app.sys{--away:#2a2e2b;--dotN:#5c6562}}
 .awring:active{filter:brightness(.92)}
+.stmk{transition:inset-inline-start .3s cubic-bezier(.2,.8,.2,1)}

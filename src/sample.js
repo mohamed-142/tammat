@@ -46,3 +46,6 @@ export function sampleYear(now, lang) {
   // Reminders are off, so this app does not ring beside the real one. Everything can be switched on in Settings.
   return { v: 1, onb: true, habits, done, cnt, lang, tg: { pray: true, hijri: true, notif: false }, prCityId: 'cairo', prLocSet: true, prSrc: 'manual', auto: false, npAsk: false, lastOpen: iso(0) };
 }
+
+// These habits also follow the app's language, unless their name was edited.
+export const sampleNames = (habits, lang) => habits.map((h) => { const x = HABITS.find((y) => y.id === h.id); return x && x.n.includes(h.name) ? { ...h, name: x.n[lang === 'en' ? 1 : 0] } : h; });

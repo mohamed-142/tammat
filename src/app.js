@@ -37,10 +37,12 @@ export class Component extends Base {
   // Swiping sideways between days or weeks. `get` reads the page shown now, `put` shows another one.
   // The rest of the gesture is followed on the element the finger landed on: the new page may not have that row at all,
   // and touch events of a removed element no longer reach its parents.
+  // Nothing moves until the finger has clearly gone sideways; from then on letting go always finishes the turn,
+  // however short the swipe was. Only pulling back undoes it.
   navPager(key, get, put, fx) {
     const rmF = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     const raf = (f) => typeof requestAnimationFrame === 'function' ? requestAnimationFrame(f) : setTimeout(() => f(Date.now()), 16);
-    const now = () => typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const now = () => typeof performance !== 'undefined' ? performance.now() : Date.now(), SLOP = 14;
     const clr = (e) => { if (!e || !e.style) return; e.style.transform = ''; e.style.transformOrigin = ''; e.style.filter = ''; e.style.transition = ''; };
     const paint = (S, x) => { if (S.rm || !S.cl) return; const sg = S.sg, W = S.w;
       if (fx === 'cube') { const f = (e, q) => { e.style.transformOrigin = q > 0 ? 'left center' : 'right center'; e.style.transform = 'translateX(' + (q * W).toFixed(1) + 'px) rotateY(' + (q * 90).toFixed(2) + 'deg)'; e.style.filter = 'brightness(' + (1 - 0.25 * Math.abs(q)).toFixed(3) + ')'; };
@@ -56,18 +58,18 @@ export class Component extends Base {
       S.dir = (sg > 0) === S.rtl ? 1 : -1; put(S.base + S.dir); };
     const on = {
       s: (e) => { const t = e.touches[0], el = e.currentTarget; const old = this[key]; if (e.touches.length > 1) return; if (old) old.end();
-        const S = this[key] = { base: old && old.now != null ? old.now : get(), id: t.identifier, x: t.clientX, y: t.clientY, w: ((el && el.offsetWidth) || window.innerWidth) + (fx === 'cube' ? 0 : 20), vw: window.innerWidth, el, ax: '', lx: t.clientX, lt: now(), v: 0,
+        const S = this[key] = { base: old && old.now != null ? old.now : get(), id: t.identifier, x: t.clientX, y: t.clientY, w: ((el && el.offsetWidth) || window.innerWidth) + (fx === 'cube' ? 0 : 20), vw: window.innerWidth, el, ax: '', lx: t.clientX, lt: now(), v: 0, max: 0,
         rtl: (typeof getComputedStyle === 'function' && el ? getComputedStyle(el).direction : 'rtl') === 'rtl', rm: rmF() }, on1 = e.target, off = () => { on1.removeEventListener('touchmove', on.m); on1.removeEventListener('touchend', fin); on1.removeEventListener('touchcancel', fin); document.removeEventListener('visibilitychange', hid); }, fin = (ev) => { if (![...ev.changedTouches].some((x) => x.identifier === S.id)) return; off(); if (this[key] === S) on.e(); }, hid = () => { if (this[key] === S) S.end(); };
         S.end = () => { off(); S.over = true; if (S.sg) done(S, !!S.far); else if (this[key] === S) this[key] = null; };
         on1.addEventListener('touchmove', on.m, { passive: true }); on1.addEventListener('touchend', fin); on1.addEventListener('touchcancel', fin); document.addEventListener('visibilitychange', hid); },
       m: (e) => { const S = this[key]; if (!S || S.an || S.x < 24 || S.x > S.vw - 24) return; const t = [...e.touches].find((x) => x.identifier === S.id); if (!t) return; const dx = t.clientX - S.x, dy = t.clientY - S.y;
-        if (!S.ax) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; S.ax = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y'; }
+        if (!S.ax) { if (Math.abs(dy) > 10 && Math.abs(dy) * 1.2 > Math.abs(dx)) S.ax = 'y'; else if (Math.abs(dx) > SLOP) { S.ax = 'x'; start(S, dx); } }
         if (S.ax !== 'x') return; const n = now(); S.v = (t.clientX - S.lx) / Math.max(1, n - S.lt); S.lx = t.clientX; S.lt = n;
-        if (dx === 0) return; start(S, dx); S.dx = dx; paint(S, dx); },
+        S.dx = S.sg * Math.max(0, Math.min(S.w, dx * S.sg - SLOP)); S.max = Math.max(S.max, Math.abs(S.dx)); paint(S, S.dx); },
       e: () => { const S = this[key]; if (!S || S.an) return; if (S.ax !== 'x' || !S.sg) { this[key] = null; return; }
-        const dx = S.dx || 0, W = S.w, far = Math.sign(dx) === S.sg && (Math.abs(dx) > W * 0.25 || Math.abs(S.v) > 0.45);
+        const dx = S.dx || 0, W = S.w, far = Math.abs(dx) >= S.max * 0.5 && S.v * S.sg > -0.3;
         S.far = far; if (S.rm) { done(S, far); return; }
-        const to = far ? S.sg * W : 0, from = dx, dur = (fx === 'cube' ? 520 : 320) * Math.max(0.45, Math.abs(to - from) / W), t0 = now(); S.an = true;
+        const to = far ? S.sg * W : 0, from = dx, dur = (fx === 'cube' ? 420 : 300) * Math.max(0.45, Math.abs(to - from) / W), t0 = now(); S.an = true;
         const tick = () => { if (S.over) return; const k = Math.min(1, (now() - t0) / dur), ez = 1 - Math.pow(1 - k, 3); paint(S, from + (to - from) * ez);
           if (k < 1) raf(tick); else done(S, far); };
         raf(tick); } };
@@ -638,10 +640,12 @@ export class Component extends Base {
       tdAria: view === 'week' ? 'العودة إلى هذا الأسبوع' : 'العودة إلى اليوم', tdGo: () => this.set(view === 'week' ? { wk: 0, wkSel: '' } : { day: 0, stW: null }),
       wgHs: this.navPager('_wg', () => wk, (n) => this.set({ wk: n, wkSel: '' }), 'cube') };
     const STL0 = ['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج'], STL = STL0.slice(KS).concat(STL0.slice(0, KS)), sw0 = stK * 7 + K0;
+    // the circle under the chosen day: one mark that slides along the week, and starts fresh in another week
+    const stI = day - sw0, stMk = stI >= 0 && stI < 7 ? [{ k: 'w' + stK, at: 'calc(' + stI + ' * ((100% - 12px) / 7 + 2px))' }] : [];
     const strip = STL.map((l, i) => { const off = sw0 + i, sc = hist(off).filter((h) => schedC(off, h)), nd = sc.filter((h) => isDone(off, h)).length;
       const fr = off > 0 || !sc.length ? 0 : nd / sc.length, full = fr >= 1, sel = off === day, t = off === 0;
       return { l, n: this.ar(dt(off).getDate()), sel, deg: Math.round(fr * 360), rc: full ? 'var(--gold)' : 'var(--acc)', dot: full ? 'var(--gold)' : fr > 0 ? 'var(--acc)' : 'transparent',
-        ib: sel ? 'var(--acc)' : 'transparent', nf: sel ? 'var(--acct)' : t ? 'var(--acc)' : off > 0 ? 'var(--mut)' : 'var(--ink)', fw: sel || t ? 700 : 500, lFg: sel || t ? 'var(--acc)' : 'var(--mut)', 
+        nf: sel ? 'var(--acct)' : t ? 'var(--acc)' : off > 0 ? 'var(--mut)' : 'var(--ink)', fw: sel || t ? 700 : 500, lFg: sel || t ? 'var(--acc)' : 'var(--mut)', 
         aria: gS(off) + (t ? '، اليوم' : '') + (off <= 0 && sc.length ? '، ' + this.ar(nd) + ' من ' + this.ar(sc.length) : ''), pick: () => this.set({ day: off }) }; });
     const yr = String(dt(day).getFullYear()).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
     const dhSub = [yr, tg.hijri ? this.hijri(day) : ''].filter(Boolean).join(' · ');
@@ -806,7 +810,7 @@ export class Component extends Base {
               cust: c, base: v === 'b', pick: pick(v) }; }) }; })(),
       roFoot: s.ro ? 'اضغط «تم» عندما تنتهي. الترتيب يُحفظ تلقائيًا.' : 'لتغيير ترتيب العادات اضغط «ترتيب» بالأعلى.',
       edColors, isDayV: view === 'day', isWeekV: view === 'week', toggleView: () => this.set({ view: view === 'week' ? 'day' : 'week', calOpen: false, wdOff: null, pxS: null, tdCmp: false }), vBtnBg: view === 'week' ? 'var(--acc)' : 'var(--sur)', vBtnFg: view === 'week' ? 'var(--acct)' : 'var(--ink)', vBtnBd: view === 'week' ? 'var(--acc)' : 'var(--bd)', calAria: 'اختر يومًا من التقويم',
-      headSub, strip, ...tdV, ...(() => { const band = tab === 'today' && view !== 'week', cmp = band && !!s.tdCmp; return { hdrBg: band ? BR.bandBg : 'transparent', hdrBand: screen === 'app' && band ? BR.bandBg : 'var(--bg)', hdrBd: cmp ? 'var(--ckd)' : 'transparent', hdCompact: cmp, hdFull: !cmp,
+      headSub, strip, stMk, ...tdV, ...(() => { const band = tab === 'today' && view !== 'week', cmp = band && !!s.tdCmp; return { hdrBg: band ? BR.bandBg : 'transparent', hdrBand: screen === 'app' && band ? BR.bandBg : 'var(--bg)', hdrBd: cmp ? 'var(--ckd)' : 'transparent', hdCompact: cmp, hdFull: !cmp,
         cmpSub: day === 0 && tg.pray && PV.prNextLabel ? (PV.prNextLabel + (PV.prNextIn || '')) : dhSub,
         toTop: (e) => { const sc = e.currentTarget.closest('header').nextElementSibling; if (sc) sc.scrollTo({ top: 0, behavior: 'smooth' }); },
         tdScroll: (e) => { const y = e.currentTarget.scrollTop, c = !!this.state.tdCmp; if (!band) return; if (!c && y > 170) this.setState({ tdCmp: true }); else if (c && y < 90) this.setState({ tdCmp: false }); } }; })(), stripAria: 'أيام الأسبوع', dhTitle: gS(day), dhSub, dhAria: gS(day) + '، اختر يومًا من التقويم', dayHead: tab === 'today' && view !== 'week', plainHead: !(tab === 'today' && view !== 'week'),

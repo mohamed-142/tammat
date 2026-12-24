@@ -3,6 +3,7 @@ import './app.css';
 import { h, render } from 'preact';
 import { SAVED, cleanHabit, dayNum, isoToNum, numToIso } from './base.js';
 import { isNative, isYearApp, leaveApp, load, locate, notifyAllowed, onBackButton, onMarked, save, saveFile, setBars, setPrivate, setReminders, takeMarks, unlock } from './platform.js';
+import { localNames } from './names.js';
 import { nearestPlace } from './places.js';
 import { applyMarks, planReminders } from './reminders.js';
 
@@ -115,6 +116,11 @@ async function start(quick) {
   let saved = {}, failed = false;
   try { saved = await readSaved(); } catch (e) { failed = true; console.error(e); }
   const lang = saved.lang || phoneLang(), { Component } = await LOAD[lang]();
+  // ready-made habits speak the app's language, also the ones added before it was changed
+  let inLang = (list) => localNames(list || [], lang);
+  if (await isYearApp) { const { sampleNames } = await import('./sample.js'); inLang = (list) => sampleNames(localNames(list || [], lang), lang); }
+  if (saved.habits) saved.habits = inLang(saved.habits);
+  if (saved.bks) saved.bks = saved.bks.map((b) => ({ ...b, data: { ...b.data, habits: inLang(b.data.habits) } }));
   document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   // name the saved spot again: the city list and the way of choosing from it get better with updates
   if (saved.prSrc === 'gps' && saved.prAt) { const id = nearestPlace(saved.prAt.lat, saved.prAt.lng, saved.prAt.tz).id; saved.prCityId = id; saved.prAt = { ...saved.prAt, id }; }

@@ -1,5 +1,6 @@
 // Dates, storage and the small helpers the app class builds on.
 import { Component } from 'preact';
+import { localNames } from './names.js';
 
 const pad = (n) => (n < 10 ? '0' : '') + n;
 const isoCache = new Map(), numCache = new Map();
@@ -148,7 +149,7 @@ export class Base extends Component {
     const v = f(); M[name] = { deps, v }; return v;
   }
 
-  parseBackup(txt) { return parseBackup(txt, this.iso(0)); }
+  parseBackup(txt) { const b = parseBackup(txt, this.iso(0)); return b && { ...b, habits: localNames(b.habits, this.prLang()) }; }
   backupData(habits, done, cnt) {
     const s = this.state, settings = {};
     SETTINGS.forEach((k) => { if (s[k] !== undefined) settings[k] = s[k]; });

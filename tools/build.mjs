@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import { FIRST_NAMES, PACK_NAMES } from '../src/names.js';
 import { compile } from './compile-template.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), at = (...p) => path.join(root, ...p);
@@ -15,6 +16,14 @@ fs.mkdirSync(tmp); fs.mkdirSync(out);
 const src = { ar: { html: fs.readFileSync(at('src/app.html'), 'utf8'), js: fs.readFileSync(at('src/app.js'), 'utf8') } };
 execFileSync('python3', [at('tools/build_en.py'), at('src/app.html'), at('src/app.js'), tmp], { stdio: 'inherit' });
 src.en = { html: fs.readFileSync(path.join(tmp, 'app.en.html'), 'utf8'), js: fs.readFileSync(path.join(tmp, 'app.en.js'), 'utf8') };
+
+// every ready-made habit must be in src/names.js, in both languages
+const namesIn = (js) => {
+  const i = js.indexOf('packsData() {'), first = /const F = \[(\{ n: .*?)\];/.exec(js)[1];
+  return [new Function(js.slice(i + 13, js.indexOf('\n  }\n', i)))().flatMap((p) => p.items.map((x) => x.n)), [...first.matchAll(/n: '([^']*)'/g)].map((m) => m[1])];
+};
+const [ar, en] = [namesIn(src.ar.js), namesIn(src.en.js)];
+[PACK_NAMES, FIRST_NAMES].forEach((pairs, k) => ar[k].forEach((n, i) => { if (!pairs.some((p) => p[0] === n && p[1] === en[k][i])) throw new Error('src/names.js lacks: ' + n + ' / ' + en[k][i]); }));
 
 for (const lang of ['ar', 'en']) {
   fs.writeFileSync(path.join(tmp, `view.${lang}.js`), compile(src[lang].html).code);
