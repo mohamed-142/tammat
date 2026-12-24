@@ -95,7 +95,9 @@ tap('Back to today|عد إلى اليوم'); find('Walk 20|مشي ٢٠'); print(
 x, y = find('Walk 20|مشي ٢٠'); sh('input swipe 250 %d 850 %d 250' % (y, y + 40)); time.sleep(2)
 sh('input swipe 850 1500 250 1500 250'); time.sleep(2); find('Walk 20|مشي ٢٠'); print('Swiping between days works')
 for t in ['Progress|التقدّم', 'Habits|العادات']: tap('^\\s*(%s)\\s*$' % t); shot(t.split('|')[0].lower())
-tap('^\\s*(Progress|التقدّم)\\s*$'); tap('^(Your plant|Your tree|نبتتك|شجرتك)'); find('Watch it grow|leaves|ورقة'); shot('tree'); sh('input keyevent KEYCODE_BACK'); time.sleep(1)
+tap('^\\s*(Progress|التقدّم)\\s*$'); tap('^(Your plant|Your tree|نبتتك|شجرتك)'); x, y = find('Tap a twig|المس غصن'); shot('tree')
+sh('input tap %d %d' % (x, y - 350)); find('Back to the tree|العودة إلى الشجرة'); shot('tree-twig'); sh('input keyevent KEYCODE_BACK'); time.sleep(1); find('Tap a twig|المس غصن'); print('Touching the tree works')
+sh('input keyevent KEYCODE_BACK'); time.sleep(1)
 tap('^\\s*(Habits|العادات)\\s*$')
 tap('Settings|الإعدادات'); shot('settings')
 open('phone-basics-ok', 'w').close() # reminders, saving and the main screens work: the file is good enough to try

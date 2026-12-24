@@ -3,10 +3,10 @@
 //   <sc-if value="{{x}}">…</sc-if>            shown when x is truthy
 //   <sc-for list="{{xs}}" as="x">…</sc-for>   repeated for each item
 //   (names starting with $ are the compiler's own, so loop names never clash)
-//   <sc-tree>, <sc-tree-show>               the parts drawn by src/tree.js
+//   <sc-tree>, <sc-tree-show>               the parts drawn by src/tree.js and src/tree-show.js
 //   onClick="{{f}}"                           an event handler
 const VOID = new Set(['input', 'br', 'img', 'meta', 'link', 'hr']);
-const PARTS = { 'sc-tree': '$Tree', 'sc-tree-show': '$TreeShow' };
+const PARTS = { 'sc-tree': '$Tree', 'sc-tree-show': '$TreeShow' }, FROM = { $Tree: 'tree', $TreeShow: 'tree-show' };
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', nbsp: '\u00a0', '#39': "'" };
 const decode = (s) => s.replace(/&(amp|lt|gt|quot|nbsp|#39);/g, (_, e) => ENT[e]);
 
@@ -72,5 +72,5 @@ export function compile(src) {
   };
   const body = kids(parse(src), []);
   if (body.length !== 1) throw new Error('The template needs one root element');
-  return { code: `import { h as $h, Fragment as $F } from 'preact';\n${parts.size ? `import { ${[...parts].map((x) => x.slice(1) + ' as ' + x).join(', ')} } from '../src/tree.js';\n` : ''}const $s = (x) => (x == null ? '' : String(x));\nexport const render = ($v) => ${body[0]};\n`, used };
+  return { code: `import { h as $h, Fragment as $F } from 'preact';\n${[...parts].map((x) => `import { ${x.slice(1)} as ${x} } from '../src/${FROM[x]}.js';\n`).join('')}const $s = (x) => (x == null ? '' : String(x));\nexport const render = ($v) => ${body[0]};\n`, used };
 }

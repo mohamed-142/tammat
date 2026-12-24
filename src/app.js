@@ -198,8 +198,31 @@ export class Component extends Base {
       trNow: this.L(name + ' عمرها الآن ' + this.dwN(n), name + ' is now ' + this.dwN(n) + ' old'), trGrew: this.L(name + ' كبرت يومًا. ', name + ' grew one more day. '), trCalm: this.L('لو غبت لا تذبل، تنتظرك فقط', 'If you’re away it won’t wilt. It just waits for you'),
       budT: n >= FULL ? this.L('زهرة جديدة تنتظر أول عادة اليوم', 'A new flower awaits today’s first habit') : this.L('برعم جديد ينتظر أول عادة اليوم', 'A new bud awaits today’s first habit'),
       trWait: this.L(name + ' ما زالت هنا. ابدأ من اليوم بعادة واحدة.', name + ' is still here. Start today with one habit.'),
-      trTexts: { mark, rtl: this.prLang() === 'ar', num: (x) => this.ar(x), day: (x) => this.L('اليوم ', 'Day ') + this.ar(x), play: this.L('شاهدها تكبر من أول يوم', 'Watch it grow from day one'), stop: this.L('إيقاف', 'Pause'),
+      trTexts: { ...this.treeTouch(days), mark, rtl: this.prLang() === 'ar', num: (x) => this.ar(x), nth: (x) => this.L('اليوم ', 'Day ') + this.ar(x), play: this.L('شاهدها تكبر من أول يوم', 'Watch it grow from day one'), stop: this.L('إيقاف', 'Pause'),
         leaves: this.L('ورقة · كل يوم', 'leaves · daily'), twigs: this.L('غصن · كل أسبوع', 'twigs · weekly'), flowers: n > FULL ? this.L('زهرة', 'flowers') : this.L('زهرة · كل ٣٠ يومًا', 'flowers · 30 days') } };
+  }
+  // what was done on the days of the tree, for touching it: day k is the k-th logged day
+  treeTouch(days) {
+    const { habits, done, cnt } = this.state, list = this.memo('treeList', [days], () => [...days].sort()), off = (k) => this.offIso(list[k - 1]);
+    const day = (k) => { const o = off(k), d = this.dt(o), wd = this.weekdays()[d.getDay()]; return { num: this.ar(d.getDate()), wd, tag: this.L(wd, wd.slice(0, 3)), date: this.dShort(list[k - 1]) }; };
+    const hN = (n) => this.L(n === 1 ? 'عادة واحدة' : n === 2 ? 'عادتين' : this.ar(n) + (n % 100 >= 3 && n % 100 <= 10 ? ' عادات' : ' عادة'), n === 1 ? '1 habit' : n + ' habits');
+    const xN = (n) => this.L(n === 1 ? 'مرة واحدة' : n === 2 ? 'مرتين' : this.ar(n) + (n % 100 >= 3 && n % 100 <= 10 ? ' مرات' : ' مرة'), n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times');
+    const did = (n) => this.L('أنجزت ' + hN(n), 'You did ' + hN(n)), isDone = (o, h) => !!done[this.K(o, h.id)];
+    return { day,
+      dayCard: (k) => { // only what was done; nothing is said about the rest
+        const o = off(k), d = day(k), was = habits.filter((h) => isDone(o, h)), due = habits.filter((h) => !h.ramadan && !h.wt && this.onDay(o, h));
+        return { title: d.wd + this.L(' ', ', ') + d.date, sub: k > FULL ? this.L('زهرة من عامك الثاني', 'A flower from your second year') : this.L('الورقة رقم ' + this.ar(k), 'Leaf ' + k), full: due.length > 0 && due.every((h) => isDone(o, h)),
+          got: was.length ? did(was.length) : this.L('سجّلت في هذا اليوم', 'You logged something on this day'), done: was.map((h) => (h.dn && h.dn[this.wdI(o)]) || h.name),
+          some: habits.filter((h) => !isDone(o, h) && h.kind === 'count' && cnt[this.K(o, h.id)] > 0).map((h) => h.name + ': ' + this.ar(cnt[this.K(o, h.id)])) };
+      },
+      sumCard: (a, b, kind) => {
+        let all = 0; const c = habits.map((h) => { let x = 0; for (let k = a; k <= b; k++) if (isDone(off(k), h)) x++; all += x; return { x, name: h.name }; }).filter((r) => r.x).sort((p, q) => q.x - p.x);
+        const A = day(a).date, B = day(b).date;
+        return { title: kind === 'flower' ? this.L('زهرة ٣٠ يومًا', 'A 30-day flower') : b - a === 6 ? this.L('غصن ٧ أيام', 'A 7-day twig') : this.L('غصن ينمو', 'A growing twig'), sub: a === b ? A : this.L('من ' + A + ' إلى ' + B, A + ' to ' + B),
+          got: all ? did(all) : this.L('سجّلت في هذه الأيام', 'You logged something on these days'), some: c.slice(0, 6).map((r) => r.name + ': ' + xN(r.x)) };
+      },
+      hint: this.L('المس غصنًا، أو مرّر إصبعك على الأوراق', 'Tap a twig, or slide over the leaves'), back: this.L('العودة إلى الشجرة', 'Back to the tree'), older: this.L('الغصن السابق', 'Previous twig'), newer: this.L('الغصن التالي', 'Next twig'),
+      full: this.L('أتممت يومك', 'Day complete'), bloom: this.L('هنا تفتّحت زهرة. ماذا أنجزت في أيامها الثلاثين؟', 'A flower opened here. See its 30 days'), again: (k) => this.L('وعليها زهرة ' + day(k).date, 'It also carries the flower of ' + day(k).date) };
   }
   // once the new leaf has been looked at, the dot on Progress goes
   leafSeen() { const today = this.iso(0); return this.treeDays().has(today) ? { leafSeen: today } : {}; }

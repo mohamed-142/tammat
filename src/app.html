@@ -531,7 +531,7 @@
 <!-- ============ THE TREE ============ -->
 <sc-if value="{{trShow}}">
 <div onClick="{{sw.tr.bg}}" style="position: absolute; inset: 0; z-index: 31; background: rgba(0,0,0,0.35); display: flex; flex-direction: column; justify-content: flex-end">
-<div onTouchStart="{{sw.tr.ts}}" onTouchMove="{{sw.tr.tm}}" onTouchEnd="{{sw.tr.te}}" onTouchCancel="{{sw.tr.te}}" onPointerDown="{{sw.tr.pd}}" onPointerMove="{{sw.tr.pm}}" onPointerUp="{{sw.tr.pu}}" role="dialog" aria-modal="true" aria-labelledby="trT" class="sc ltr" style="overscroll-behavior: contain; max-height: 94%; overflow-y: auto; background: linear-gradient(180deg, var(--grb), var(--sur) 45%); border-radius: 22px 22px 0 0; padding: 10px 20px calc(28px + var(--sab))">
+<div onTouchStart="{{sw.tr.ts}}" onTouchMove="{{sw.tr.tm}}" onTouchEnd="{{sw.tr.te}}" onTouchCancel="{{sw.tr.te}}" onPointerDown="{{sw.tr.pd}}" onPointerMove="{{sw.tr.pm}}" onPointerUp="{{sw.tr.pu}}" role="dialog" aria-modal="true" aria-labelledby="trT" class="sc ltr" style="overscroll-behavior: contain; height: 94%; box-sizing: border-box; overflow-y: auto; background: linear-gradient(180deg, var(--grb), var(--sur) 45%); border-radius: 22px 22px 0 0; padding: 10px 20px calc(28px + var(--sab))">
 <div aria-hidden="true" style="padding: 4px 0 8px; margin-top: -6px; cursor: grab"><div style="width: 40px; height: 5px; border-radius: 99px; background: var(--bd); margin: 0 auto"></div></div>
 <div id="trT" style="font-size: calc(20px * var(--fs, 1)); font-weight: 700; text-align: center">{{trAge}}</div>
 <div style="font-size: calc(14px * var(--fs, 1)); color: var(--mut); text-align: center">{{trCalm}}</div>

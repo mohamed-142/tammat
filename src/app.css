@@ -76,3 +76,14 @@ body{background:#f6f5f1}
 .shup{animation:shup .28s cubic-bezier(.2,.8,.2,1)}@keyframes shup{from{transform:translateY(100%)}}
 @media (prefers-reduced-motion: reduce){.shup{animation:none}}
 @media (max-height:700px){.goal svg{width:96px;height:96px}}
+/* touching the tree */
+.tstage{position:relative;height:clamp(270px,44vh,400px);margin:2px -20px 0}
+.tpic{position:absolute;inset:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-mask-image:linear-gradient(transparent,#000 14px,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(transparent,#000 14px,#000 calc(100% - 14px),transparent)}
+.tpic svg{display:block;width:100%;height:100%}.tpic.still .tnew{animation:none}
+.ttags{position:absolute;inset:0;visibility:hidden;opacity:0;pointer-events:none}.ttags.here{visibility:visible;opacity:1;transition:opacity .18s}
+.ttags button{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;border:0;border-radius:50%;background:none;color:#17330a;font-weight:700;font-size:calc(17px * var(--fs,1));line-height:44px}
+.ttags span{position:absolute;transform:translate(-50%,-50%);padding:1px 6px;border-radius:8px;white-space:nowrap;font-weight:600;font-size:calc(13px * var(--fs,1));line-height:1.2;background:var(--sur);color:var(--ink)}
+.ttags span.on{background:var(--gs);color:var(--gi)}
+.tlens{position:absolute;z-index:2;left:0;top:0;width:112px;text-align:center;pointer-events:none;visibility:hidden}
+.tlens svg{display:block;width:112px;height:112px;box-sizing:border-box;border-radius:50%;background:var(--sur);border:3px solid var(--acc);box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.tlens span{position:relative;display:inline-block;margin:-12px -20px 0;padding:2px 10px;border-radius:12px;background:var(--acc);color:var(--acct);font-weight:600;font-size:calc(14px * var(--fs,1));white-space:nowrap}
