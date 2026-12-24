@@ -64,7 +64,7 @@ print(sh('cmd location providers add-test-provider network; cmd location provide
 tap('^Prayer times$|^مواقيت الصلاة$', only='checkable="true"'); tap('Use my (current )?location|استخدم موقعي'); time.sleep(2); shot('location-permission')
 tap('While using the app|أثناء استخدام التطبيق')
 for _ in range(3): sh(where, ok=False); time.sleep(1)
-shot('location'); tap('^Prayer settings$|^Prayer time settings$|^إعدادات المواقيت$'); find('Alexandria|الإسكندرية'); shot('prayer-times'); sh('input keyevent KEYCODE_BACK'); time.sleep(1)
+shot('location'); tap('^Prayer time settings|^إعدادات المواقيت'); find('Alexandria|الإسكندرية'); shot('prayer-times'); sh('input keyevent KEYCODE_BACK'); time.sleep(1)
 # the app lock, with a PIN on the phone
 sh('locksettings set-pin 1234')
 def pin():
