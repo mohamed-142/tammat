@@ -44,6 +44,9 @@ final class Reminders {
 
     /** Replaces the plan. "An hour later" reminders stay, unless their habit was done meanwhile. */
     static synchronized void set(Context c, JSONArray items, Set<String> doneKeys, JSONObject texts) throws JSONException {
+        // Something may be due that the phone has not shown yet: a late alarm, or one that a battery saver dropped.
+        // The new plan only holds what is still to come, so it is shown now.
+        showDue(c, doneKeys);
         JSONArray old = list(c, ITEMS), next = new JSONArray();
         for (int i = 0; i < items.length(); i++) next.put(items.getJSONObject(i));
         for (int i = 0; i < old.length(); i++) {
@@ -103,8 +106,14 @@ final class Reminders {
 
     /** Shows what is due, drops it from the list, and sets the next alarm. */
     static synchronized void fire(Context c) {
+        showDue(c, new HashSet<>());
+        setAlarm(c);
+    }
+
+    private static void showDue(Context c, Set<String> doneKeys) {
         JSONArray items = list(c, ITEMS), rest = new JSONArray();
         Set<String> marked = marks(c);
+        marked.addAll(doneKeys);
         long now = System.currentTimeMillis();
         for (int i = 0; i < items.length(); i++) {
             JSONObject o = items.optJSONObject(i);
@@ -112,8 +121,7 @@ final class Reminders {
             if (at > now + 1000) rest.put(o);
             else if (now - at < TOO_LATE && !marked.contains(o.optString("key"))) show(c, o, marked);
         }
-        prefs(c).edit().putString(ITEMS, rest.toString()).commit();
-        setAlarm(c);
+        if (rest.length() < items.length()) prefs(c).edit().putString(ITEMS, rest.toString()).commit();
     }
 
     private static Set<String> marks(Context c) {

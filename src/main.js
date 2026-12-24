@@ -24,7 +24,7 @@ function persist(state) {
 
 // ---- reminders: the plan follows every change, a moment later
 let planTimer = 0;
-function remindSoon() { clearTimeout(planTimer); planTimer = setTimeout(plan, 700); }
+function remindSoon() { clearTimeout(planTimer); planTimer = setTimeout(plan, 250); }
 function plan() {
   if (!app) return;
   const s = app.state, done = Object.keys(s.done || {}).filter((k) => s.done[k] && (k.startsWith(app.iso(0)) || k.startsWith(app.iso(-1))));
@@ -103,7 +103,8 @@ function tick() {
 }
 function visible() {
   if (!app) return;
-  if (document.visibilityState !== 'visible') { if (!asking) leftAt = Date.now(); return; }
+  // leaving: a change made a moment ago must reach the phone's alarms before the app can be closed
+  if (document.visibilityState !== 'visible') { clearTimeout(planTimer); plan(); if (!asking) leftAt = Date.now(); return; }
   if (app.state.appLock && leftAt && Date.now() - leftAt > 6e4 && !app.state.locked) { app.setState({ locked: true }); askUnlock(); }
   tick(); onReturn();
 }

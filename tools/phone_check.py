@@ -63,6 +63,32 @@ if 'Walk 20' in screen(): raise SystemExit('The swipe did not open yesterday')
 sh('input swipe 850 1500 250 1500 250'); time.sleep(2); find('Walk 20|مشي ٢٠'); print('Swiping between days works')
 for t in ['Progress|التقدّم', 'Habits|العادات']: tap('^\\s*(%s)\\s*$' % t); shot(t.split('|')[0].lower())
 tap('Settings|الإعدادات'); shot('settings')
+# ---- a habit's own reminder with the app closed, the way people close it
+def shown(title): return title in sh('dumpsys notification --noredact | grep "android.title"', ok=False)
+def swipe_away():
+    sh('input keyevent KEYCODE_HOME'); time.sleep(1); sh('input keyevent KEYCODE_APP_SWITCH'); time.sleep(3); sh('input swipe 540 1200 540 100 200'); time.sleep(2); sh('input keyevent KEYCODE_HOME')
+    sh('am kill ' + APP, ok=False); time.sleep(1); print('app process after closing: [%s]' % sh('pidof ' + APP, ok=False).strip(), flush=True)
+def comes(title, day, clock, name):
+    print(sh('su root date %s%s%s.45' % (day, clock, year), ok=False).strip(), flush=True)
+    for _ in range(20):
+        time.sleep(3)
+        if shown(title): print('reminder arrived:', name, flush=True); break
+    else: shot('no-reminder'); print(sh('dumpsys alarm | grep -B2 -A8 tammat | head -60', ok=False)); raise SystemExit('No reminder: ' + name)
+    sh('cmd statusbar expand-notifications'); time.sleep(1); shot('reminder-' + name); tap('Clear all|مسح الكل', 5); sh('cmd statusbar collapse', ok=False); time.sleep(1)
+def tomorrow(n): return time.strftime('%m%d', time.localtime(time.mktime(time.strptime(year + day, '%Y%m%d')) + n * 86400 + 7200))
+def edit(): tap('^\\s*(Habits|العادات)\\s*$'); tap('Walk 20|مشي ٢٠'); tap('^\\s*Edit\\s*$|^\\s*تعديل\\s*$')
+# an edited time, closed at once after saving
+edit(); tap('^5:00|^٥:٠٠'); tap('^\\s*(AM|ص)\\s*$'); tap('^\\s*(Done|تم)\\s*$'); x, y = find('^\\s*(Save|حفظ)\\s*$')
+sh('input tap %d %d; input keyevent KEYCODE_HOME; sleep 0.4; am kill %s' % (x, y, APP), ok=False); swipe_away()
+comes('Walk 20', tomorrow(1), '0459', 'edited-time')
+# a new habit of one's own, at the time the editor suggests (8 PM)
+start(); time.sleep(3); tap('^\\s*(Habits|العادات)\\s*$'); tap('Add a habit|أضف عادة|إضافة عادة'); tap('Write (your own|a new habit)|اكتب عاد'); tap('^\\s*(Save|حفظ)\\s*$'); swipe_away()
+comes('New habit', tomorrow(1), '1959', 'new-habit')
+# after the phone restarts (its alarms are gone, and it tells the app)
+sh('am force-stop ' + APP); start(); time.sleep(4); swipe_away()
+sh('su root am broadcast -a android.intent.action.BOOT_COMPLETED -p ' + APP, ok=False); time.sleep(2)
+comes('Walk 20', tomorrow(2), '0459', 'after-restart')
+start(); time.sleep(3)
 open('phone-basics-ok', 'w').close() # reminders, saving and the main screens work: the file is good enough to try
 # the prayer city from the phone's location (a stand-in for the network provider says Alexandria)
 sh('appops set com.android.shell android:mock_location allow', ok=False)

@@ -46,20 +46,21 @@ export class Component extends Base {
       if (fx === 'cube') { const f = (e, q) => { e.style.transformOrigin = q > 0 ? 'left center' : 'right center'; e.style.transform = 'translateX(' + (q * W).toFixed(1) + 'px) rotateY(' + (q * 90).toFixed(2) + 'deg)'; e.style.filter = 'brightness(' + (1 - 0.25 * Math.abs(q)).toFixed(3) + ')'; };
         f(S.cl, x / W); f(S.el, x / W - sg); }
       else { S.cl.style.transform = 'translateX(' + x.toFixed(1) + 'px)'; S.el.style.transform = 'translateX(' + (x - sg * W).toFixed(1) + 'px)'; } };
-    const done = (S, keep) => { if (S.cl && S.cl.parentNode) S.cl.parentNode.removeChild(S.cl); S.cl = null; clr(S.el); if (S.el && S.el.parentNode && S.el.parentNode.style) S.el.parentNode.style.perspective = ''; S.now = S.base + (keep ? S.dir : 0); if (!keep) put(S.base); if (this[key] === S) this[key] = null; };
+    const done = (S, keep) => { if (S.cl && S.cl.parentNode) S.cl.parentNode.removeChild(S.cl); S.cl = null; clr(S.el); if (S.el && S.el.parentNode && S.el.parentNode.style) { const ps = S.el.parentNode.style; ps.perspective = ''; if (S.mh != null) ps.minHeight = S.mh; } S.now = S.base + (keep ? S.dir : 0); if (!keep) put(S.base); if (this[key] === S) this[key] = null; };
     const start = (S, dx) => { const sg = dx > 0 ? 1 : -1; if (S.sg === sg && S.cl) return; S.sg = sg; const el = S.el, par = el && el.parentNode;
       if (!S.cl && el && el.cloneNode && par) { const c = el.cloneNode(true); c.setAttribute('aria-hidden', 'true'); c.removeAttribute('role');
         c.style.position = 'absolute'; c.style.top = el.offsetTop + 'px'; c.style.left = el.offsetLeft + 'px'; c.style.width = el.offsetWidth + 'px'; c.style.margin = '0'; c.style.pointerEvents = 'none'; c.style.zIndex = '1';
         if (fx === 'cube') { c.style.backfaceVisibility = 'hidden'; el.style.backfaceVisibility = 'hidden'; par.style.perspective = '1100px'; }
+        S.mh = par.style.minHeight; par.style.minHeight = par.offsetHeight + 'px'; // a shorter new page must not make the screen scroll under the finger
         par.appendChild(c); S.cl = c; }
       S.dir = (sg > 0) === S.rtl ? 1 : -1; put(S.base + S.dir); };
     const on = {
-      s: (e) => { const t = e.touches[0], el = e.currentTarget; const old = this[key]; if (old && e.touches.length > 1) return; if (old) old.end();
-        const S = this[key] = { base: old && old.now != null ? old.now : get(), x: t.clientX, y: t.clientY, w: ((el && el.offsetWidth) || window.innerWidth) + (fx === 'cube' ? 0 : 20), vw: window.innerWidth, el, ax: '', lx: t.clientX, lt: now(), v: 0,
-        rtl: (typeof getComputedStyle === 'function' && el ? getComputedStyle(el).direction : 'rtl') === 'rtl', rm: rmF() }, on1 = e.target, off = () => { on1.removeEventListener('touchmove', on.m); on1.removeEventListener('touchend', fin); on1.removeEventListener('touchcancel', fin); }, fin = (ev) => { if (ev.touches.length) return; off(); if (this[key] === S) on.e(); };
-        S.end = () => { off(); S.an = false; S.over = true; if (S.sg) done(S, !!S.far); };
-        on1.addEventListener('touchmove', on.m, { passive: true }); on1.addEventListener('touchend', fin); on1.addEventListener('touchcancel', fin); },
-      m: (e) => { const S = this[key]; if (!S || S.an || S.x < 24 || S.x > S.vw - 24) return; const t = e.touches[0], dx = t.clientX - S.x, dy = t.clientY - S.y;
+      s: (e) => { const t = e.touches[0], el = e.currentTarget; const old = this[key]; if (e.touches.length > 1) return; if (old) old.end();
+        const S = this[key] = { base: old && old.now != null ? old.now : get(), id: t.identifier, x: t.clientX, y: t.clientY, w: ((el && el.offsetWidth) || window.innerWidth) + (fx === 'cube' ? 0 : 20), vw: window.innerWidth, el, ax: '', lx: t.clientX, lt: now(), v: 0,
+        rtl: (typeof getComputedStyle === 'function' && el ? getComputedStyle(el).direction : 'rtl') === 'rtl', rm: rmF() }, on1 = e.target, off = () => { on1.removeEventListener('touchmove', on.m); on1.removeEventListener('touchend', fin); on1.removeEventListener('touchcancel', fin); document.removeEventListener('visibilitychange', hid); }, fin = (ev) => { if (![...ev.changedTouches].some((x) => x.identifier === S.id)) return; off(); if (this[key] === S) on.e(); }, hid = () => { if (this[key] === S) S.end(); };
+        S.end = () => { off(); S.over = true; if (S.sg) done(S, !!S.far); else if (this[key] === S) this[key] = null; };
+        on1.addEventListener('touchmove', on.m, { passive: true }); on1.addEventListener('touchend', fin); on1.addEventListener('touchcancel', fin); document.addEventListener('visibilitychange', hid); },
+      m: (e) => { const S = this[key]; if (!S || S.an || S.x < 24 || S.x > S.vw - 24) return; const t = [...e.touches].find((x) => x.identifier === S.id); if (!t) return; const dx = t.clientX - S.x, dy = t.clientY - S.y;
         if (!S.ax) { if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return; S.ax = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'x' : 'y'; }
         if (S.ax !== 'x') return; const n = now(); S.v = (t.clientX - S.lx) / Math.max(1, n - S.lt); S.lx = t.clientX; S.lt = n;
         if (dx === 0) return; start(S, dx); S.dx = dx; paint(S, dx); },
@@ -889,7 +890,7 @@ export class Component extends Base {
       mtTxt: this.fmt(mt), etTxt: this.fmt(et), mtT: this.ftT(mt), mtP: this.ftP(mt), etT: this.ftT(et), etP: this.ftP(et), openMt: () => this.openTp('mt', mt, 'تذكير الصباح'), openEt: () => this.openTp('et', et, 'تذكير آخر اليوم'),
       tpOpen: !!tp, tpTitle: tp ? tp.title : '', tpPreview: tp ? this.ar(tp.h) + ':' + (tp.m < 10 ? '٠' : '') + this.ar(tp.m) : '',
       tpAp: tp ? [[false, 'ص'], [true, 'م']].map(([v, l]) => ({ l, on: tp.pm === v, bg: tp.pm === v ? 'var(--acc)' : 'transparent', fg: tp.pm === v ? 'var(--acct)' : 'var(--ink)', pick: () => this.set({ tp: Object.assign({}, tp, { pm: v }) }) })) : [],
-      tpHs: tp ? tp.hs : '', tpMs: tp ? tp.ms : '', tpErr: tp ? tp.err || '' : '',
+      tpHL: this.L('الساعة', 'Hour'), tpHs: tp ? tp.hs : '', tpMs: tp ? tp.ms : '', tpErr: tp ? tp.err || '' : '',
       tpHBd: tp && tp.err && tp.err.indexOf('الساعة') >= 0 ? '#b3261e' : 'var(--bd)', tpMBd: tp && tp.err && tp.err.indexOf('الدقيقة') >= 0 ? '#b3261e' : 'var(--bd)',
       tpSelect: (e) => { try { e.target.select(); } catch (x) {} },
       tpHChange: (e) => this.set({ tp: Object.assign({}, tp, { hs: this.dig(e.target.value), err: '' }) }),
