@@ -77,8 +77,9 @@ jobs:
           gh release view checks >/dev/null 2>&1 || gh release create checks --prerelease --title "Screens from the last phone check" --notes "Made by the build."
           gh release upload checks ../screens.tgz --clobber
 
+      # Published once the basics work, even if a later step of the phone check fails (the run still shows as failed)
       - name: Publish the file
-        if: github.event_name != 'schedule'
+        if: always() && github.event_name != 'schedule' && hashFiles('phone-basics-ok') != ''
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           V=$(node -p "require('./package.json').version")

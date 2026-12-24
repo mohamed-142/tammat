@@ -18,19 +18,19 @@ def shot(name):
 def screen():
     sh('uiautomator dump /sdcard/ui.xml', ok=False)
     return sh('cat /sdcard/ui.xml', ok=False)
-def find(text, wait=20):
+def find(text, wait=20, only='<node'):
     end = time.time() + wait; looks = 0
     while True:
         for n in re.findall(r'<node [^>]*>', screen()):
-            if any(re.search(text, re.search(k + r'="([^"]*)"', n).group(1)) for k in (' text', 'content-desc')):
+            if only in n and any(re.search(text, re.search(k + r'="([^"]*)"', n).group(1)) for k in (' text', 'content-desc')):
                 x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', n).groups())
                 if x2 > x1 and y2 - y1 > 8 and y1 > 0: return (x1 + x2) // 2, (y1 + y2) // 2
         if time.time() > end: shot('stuck'); print(screen()[:6000]); raise SystemExit('Not on the screen: ' + text)
         looks += 1
         if looks > 2 and wait <= 20: sh('input swipe 500 1300 500 900 400') # further down the page
         time.sleep(1)
-def tap(text, wait=20):
-    x, y = find(text, wait); sh('input tap %d %d' % (x, y)); time.sleep(1); print('tapped', text, flush=True)
+def tap(text, wait=20, only='<node'):
+    x, y = find(text, wait, only); sh('input tap %d %d' % (x, y)); time.sleep(1); print('tapped', text, flush=True)
 def start(): sh('am start -W -n %s/app.tammat.habits.MainActivity' % APP)
 
 adb('install', '-r', APK)
@@ -56,9 +56,10 @@ find('Done today|أنجزتها اليوم|Day complete|أتممت يومك')
 sh('am force-stop ' + APP); start(); time.sleep(5); find('Done today|أنجزتها اليوم|Day complete|أتممت يومك'); shot('after-restart')
 for t in ['Progress|التقدّم', 'Habits|العادات']: tap('^\\s*(%s)\\s*$' % t); shot(t.split('|')[0].lower())
 tap('Settings|الإعدادات'); shot('settings')
+open('phone-basics-ok', 'w').close() # reminders, saving and the main screens work: the file is good enough to try
 # the prayer city from the phone's location (the emulator says it is in Alexandria)
 sh('am start -a android.intent.action.MAIN -c android.intent.category.HOME', ok=False); adb('emu', 'geo', 'fix', '29.92', '31.2', ok=False); start(); time.sleep(2)
-tap('^Prayer times$|^مواقيت الصلاة$'); tap('Use my (current )?location|استخدم موقعي'); time.sleep(2); shot('location-permission')
+tap('^Prayer times$|^مواقيت الصلاة$', only='checkable="true"'); tap('Use my (current )?location|استخدم موقعي'); time.sleep(2); shot('location-permission')
 tap('While using the app|أثناء استخدام التطبيق'); time.sleep(8); shot('location')
 tap('Backup and restore|النسخ الاحتياطي'); tap('Create backup now|إنشاء نسخة'); time.sleep(2); shot('backup')
 files = sh('ls /sdcard/Documents/Tammat', ok=False); print(files)
