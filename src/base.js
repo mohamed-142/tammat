@@ -17,9 +17,22 @@ export function isoToNum(s) {
 }
 
 // What is written to the phone. Everything else in the state is only about the screen that is open.
-export const SAVED = ['onb', 'habits', 'done', 'cnt', 'dayOrd', 'tg', 'mt', 'et', 'theme', 'acc', 'fsz', 'wkStart', 'lang', 'auto', 'pvM', 'pvY', 'pxSeen', 'fdM', 'dgClosed',
+export const SAVED = ['onb', 'habits', 'done', 'cnt', 'grown', 'dayOrd', 'tg', 'mt', 'et', 'theme', 'acc', 'fsz', 'wkStart', 'lang', 'auto', 'pvM', 'pvY', 'pxSeen', 'fdM', 'dgClosed',
   'prCityId', 'prMethod', 'prAsr', 'prAdj', 'prSrc', 'prLocSet', 'lastOpen', 'ltSeen', 'npAsk', 'npDen', 'prAt', 'prTravel', 'prTrSkip', 'appLock'];
 export const SETTINGS = ['tg', 'mt', 'et', 'theme', 'acc', 'fsz', 'wkStart', 'auto', 'prCityId', 'prMethod', 'prAsr', 'prAdj', 'prSrc', 'prLocSet'];
+
+// The tree's days, { '2026-12-24': true }: every day in the record, and the days kept from habits that were deleted since.
+export function grownDays(done, grown) {
+  const o = { ...grown };
+  Object.keys(done || {}).forEach((k) => { if (done[k]) o[k.slice(0, 10)] = true; });
+  return o;
+}
+// ... only the ones that the record of `habits` does not show by itself
+export function keptDays(habits, done, grown) {
+  const ids = new Set(habits.map((h) => h.id)), all = grownDays(done, grown);
+  Object.keys(done || {}).forEach((k) => { if (done[k] && ids.has(k.slice(k.indexOf(':') + 1))) delete all[k.slice(0, 10)]; });
+  return all;
+}
 
 const ANCHORS = ['none', 't', 'fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -84,13 +97,14 @@ export function parseBackup(txt, today) {
   j.habits.forEach((h) => { const c = cleanHabit(h, today); if (c && !seen.has(c.id)) { seen.add(c.id); habits.push(c); } });
   if (!habits.length && j.habits.length) return null;
   const good = (k) => { const i = k.indexOf(':'); return i > 0 && !isNaN(isoToNum(k.slice(0, i))) && seen.has(k.slice(i + 1)); };
-  const done = {}, cnt = {}, dayOrd = {};
+  const done = {}, cnt = {}, dayOrd = {}, grown = {};
+  Object.entries(plain(j.grown)).forEach(([k, v]) => { if (v === true && !isNaN(isoToNum(k))) grown[k] = true; });
   Object.entries(plain(j.done)).forEach(([k, v]) => { if (v === true && good(k)) done[k] = true; });
   Object.entries(plain(j.cnt)).forEach(([k, v]) => { if (Number.isFinite(v) && v >= 0 && good(k)) cnt[k] = Math.min(10000, Math.round(v)); });
   Object.entries(plain(j.dayOrd)).forEach(([k, v]) => { if (/^[0-6]$/.test(k) && Array.isArray(v)) dayOrd[k] = v.filter((x) => seen.has(x)); });
   // a habit without a start date starts at its first record
   j.habits.forEach((h) => { const c = h && habits.find((x) => x.id === h.id); if (!c) return; const ks = Object.keys(done).filter((k) => k.slice(k.indexOf(':') + 1) === c.id).map((k) => k.slice(0, 10)).sort(); if (ks[0] && ks[0] < c.since) c.since = ks[0]; });
-  return { habits, done, cnt, dayOrd, settings: cleanSettings(j.settings) };
+  return { habits, done, cnt, dayOrd, grown, settings: cleanSettings(j.settings) };
 }
 
 export class Base extends Component {
@@ -153,7 +167,7 @@ export class Base extends Component {
   backupData(habits, done, cnt) {
     const s = this.state, settings = {};
     SETTINGS.forEach((k) => { if (s[k] !== undefined) settings[k] = s[k]; });
-    return { app: 'tammat', format: 'habits-backup', version: 1, exportedAt: new Date().toISOString(), habits, done, cnt, dayOrd: s.dayOrd || {}, settings };
+    return { app: 'tammat', format: 'habits-backup', version: 1, exportedAt: new Date().toISOString(), habits, done, cnt, grown: keptDays(habits, done, s.grown), dayOrd: s.dayOrd || {}, settings };
   }
   setLang(lang) { if (lang === this.prLang()) return this.set({ langO: false }); this.set({ lang, langO: false }); if (this.props.onLang) this.props.onLang(); }
 

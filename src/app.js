@@ -1,9 +1,10 @@
 // Tammat: the app's state, rules and view values. Screens are in app.html.
 // Ported from the approved mockups; "off" always means days from today (0 = today, -1 = yesterday).
-import { Base, SETTINGS } from './base.js';
+import { Base, SETTINGS, grownDays } from './base.js';
 import { findPlaces, nearestPlace, placeById } from './places.js';
 import { PRAYER, prayerMinutes, cityMinutes } from './prayer.js';
 import { askToNotify, canLock, isNative, locate, openNotifySettings, openUrl, saveFile, unlock } from './platform.js';
+import { FULL } from './tree.js';
 import { FEATURES, VERSION } from './config.js';
 
 const LANG = 'ar';
@@ -104,7 +105,7 @@ export class Component extends Base {
   anchorName(a) {
     return { fajr: 'الفجر', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' }[a];
   }
-  snapBk(data, size, auto) { const cp = (o) => JSON.parse(JSON.stringify(o || {})); return { at: Date.now(), auto, size, data: { habits: cp(data.habits || []), done: cp(data.done), cnt: cp(data.cnt), dayOrd: cp(data.dayOrd) } }; }
+  snapBk(data, size, auto) { const cp = (o) => JSON.parse(JSON.stringify(o || {})); return { at: Date.now(), auto, size, data: { habits: cp(data.habits || []), done: cp(data.done), cnt: cp(data.cnt), dayOrd: cp(data.dayOrd), grown: cp(data.grown) } }; }
   mergeIn(cur, inc) { const byName = {}; cur.habits.forEach((h) => { byName[h.name.trim()] = h.id; }); const idMap = {}, add = [], ids = new Set(cur.habits.map((h) => h.id));
     inc.habits.forEach((h) => { const nm = h.name.trim(); if (byName[nm]) { idMap[h.id] = byName[nm]; return; } let id = h.id; while (ids.has(id)) id = id + 'm'; ids.add(id); idMap[h.id] = id; add.push(Object.assign({}, h, { id })); });
     const rk = (k) => { const i = k.indexOf(':'); if (i < 0) return k; const hid = k.slice(i + 1); return k.slice(0, i + 1) + (idMap[hid] || hid); };
@@ -164,6 +165,7 @@ export class Component extends Base {
     else { let m = parseInt(this.en(tp.ms), 10) || 0; m = (m + d + 60) % 60; this.setState({ tp: Object.assign({}, tp, { ms: (m < 10 ? '٠' : '') + this.ar(m), err: '' }) }); }
   }
   toast(msg, kind, undo) {
+    this.leafStop();
     this._undo = undo || null;
     this.setState({ toast: msg, tk: kind || 'ok' });
     clearTimeout(this._tt);
@@ -173,12 +175,42 @@ export class Component extends Base {
 
   dwN(n) { return n === 1 ? 'يوم واحد' : n === 2 ? 'يومان' : n <= 10 ? this.ar(n) + ' أيام' : this.ar(n) + ' يومًا'; }
   dwA(n) { return n === 1 ? 'يومًا واحدًا' : n === 2 ? 'يومين' : n <= 10 ? this.ar(n) + ' أيام' : this.ar(n) + ' يومًا'; }
-  plantV(lv) { const o = {}; for (let i = 1; i <= 5; i++) { o['o' + i] = i <= lv ? 1 : 0; o['f' + i] = i < lv ? '#7cbf4f' : '#a6d98a'; } o.fl = lv >= 5 ? 1 : 0; return o; }
+  dwG(n) { return n === 1 ? 'يوم واحد' : this.dwA(n); } // after a preposition
+  // ---- the tree
+  // the days with something logged; deleting a habit never takes its days away
+  treeDays() { const { done, grown } = this.state; return this.memo('tree', [done, grown, this.n0], () => new Set(Object.keys(grownDays(done, grown)).filter((d) => this.offIso(d) <= 0))); }
+  treeText(days) {
+    const n = days.size, now = days.has(this.iso(0)), tree = n >= 100, name = this.L(tree ? 'شجرتك' : 'نبتتك', tree ? 'Your tree' : 'Your plant');
+    const flower = 30 - n % 30, twig = 7 - n % 7, inDays = (x) => this.L('بعد ' + this.dwG(x), x === 1 ? 'tomorrow' : 'in ' + x + ' days');
+    const next = !n ? this.L('كل يوم تسجّل فيه تنبت ورقة جديدة.', 'Every day you log something, a new leaf grows.')
+      : !now ? (n >= FULL ? this.L('زهرة اليوم جاهزة. سجّل عادة واحدة لتتفتّح.', 'Today’s flower is ready. Log one habit to open it.') : this.L('برعم اليوم جاهز. سجّل عادة واحدة ليتفتّح.', 'Today’s bud is ready. Log one habit to open it.'))
+      : n >= FULL ? this.L('كل يوم تتفتّح زهرة جديدة.', 'A new flower opens every day.')
+      : n < 7 ? this.L(inDays(twig) + ' يكتمل أول أسبوع.', 'The first week is complete ' + inDays(twig) + '.')
+      : n % 30 === 0 ? this.L('ومعها تفتّحت زهرة جديدة.', 'And a new flower opened with it.')
+      : n % 7 === 0 && flower > 6 ? (n === 7 ? this.L('اكتمل أول أسبوع.', 'The first week is complete.') : this.L('واكتمل غصن جديد.', 'And a new twig is complete.'))
+      : flower <= twig || flower <= 6 ? this.L(inDays(flower) + ' تتفتّح زهرة جديدة.', 'A new flower opens ' + inDays(flower) + '.')
+      : this.L(inDays(twig) + ' يكتمل غصن جديد.', 'A new twig is complete ' + inDays(twig) + '.');
+    const age = n ? this.L(name + ' عمرها ' + this.dwN(n), name + ' is ' + this.dwN(n) + ' old') : this.L('نبتتك تبدأ مع أول عادة تسجّلها', 'Your plant starts with the first habit you log'), mark = now ? 'new' : 'bud';
+    return { one: 1, two: 2, trN: n, trMark: mark, trAge: age, trNext: next, trAria: age + '. ' + next, trTag: !now ? '' : n > FULL ? this.L('تفتّحت زهرة اليوم', 'Today’s flower is open') : this.L('نبتت ورقة اليوم', 'Today’s leaf has grown'),
+      trNow: this.L(name + ' عمرها الآن ' + this.dwN(n), name + ' is now ' + this.dwN(n) + ' old'), trGrew: this.L(name + ' كبرت يومًا. ', name + ' grew one more day. '), trCalm: this.L('لو غبت لا تذبل، تنتظرك فقط', 'If you’re away it won’t wilt. It just waits for you'),
+      trWait: this.L(name + ' ما زالت هنا. ابدأ من اليوم بعادة واحدة.', name + ' is still here. Start today with one habit.'),
+      trTexts: { mark, rtl: this.prLang() === 'ar', num: (x) => this.ar(x), day: (x) => this.L('اليوم ', 'Day ') + this.ar(x), play: this.L('شاهدها تكبر من أول يوم', 'Watch it grow from day one'), stop: this.L('إيقاف', 'Pause'),
+        leaves: this.L('ورقة · كل يوم', 'leaves · daily'), twigs: this.L('غصن · كل أسبوع', 'twigs · weekly'), flowers: n > FULL ? this.L('زهرة', 'flowers') : this.L('زهرة · كل ٣٠ يومًا', 'flowers · 30 days') } };
+  }
+  // the first habit of the day: a small card shows the new leaf, after the check's own moment and never over a message
+  leafSoon(day) {
+    const today = this.iso(0), first = Object.keys(this.state.done || {}).filter((k) => this.state.done[k] && k.startsWith(today)).length === 1;
+    if (day !== 0 || !first || this._lfDay === today) return;
+    clearTimeout(this._lt);
+    const show = () => { const s = this.state; if (s.toast || s.cnS) { this._lt = setTimeout(show, 300); return; } if (!this.treeDays().has(today)) return; this._lfDay = today; this.set({ lf: true }); this._lt = setTimeout(() => this.set({ lf: false }), 2600); };
+    this._lt = setTimeout(show, 800);
+  }
+  leafStop() { if (this.state.lf) { clearTimeout(this._lt); this.set({ lf: false }); } }
   // moment after a check: 1 = celebrate in place (.9s), 2 = slide out of the list (.3s), 3 = land in the done group (.3s)
   jmPut(k, v) { const m = Object.assign({}, this._jm); if (v) m[k] = v; else delete m[k]; this._jm = m; this.set({ jm: m }); }
   jmStop(k) { this._jT = this._jT || {}; (this._jT[k] || []).forEach(clearTimeout); delete this._jT[k]; }
-  unJust(id, day) { const k = day + ':' + id; this.jmStop(k); this.jmPut(k, 0); }
-  markJust(id, day) { try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
+  unJust(id, day) { const k = day + ':' + id; this.jmStop(k); this.jmPut(k, 0); this.leafStop(); }
+  markJust(id, day) { this.leafSoon(day); try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
     const k = day + ':' + id; this.jmStop(k); this.set({ wbOn: false });
     if (this.lessMotion()) return this.jmPut(k, 0);
     this.jmPut(k, 1); this._jT[k] = [[650, 2], [900, 3], [1250, 0]].map(([t, v]) => setTimeout(() => this.jmPut(k, v), t)); }
@@ -592,7 +624,7 @@ export class Component extends Base {
     const darkNow = theme === 'dark' || (theme === 'sys' && sysDark);
     const discardEditor = () => { const snap = s.edSnap || habits, cur = habits, isNew = !snap.some((h) => h.id === s.edit); this.set({ edTgRaw: null, edTgBad: false }); this.set({ habits: snap, edit: null, edSnap: null, linkOpen: false, dnOpen: false, confirmDel: false, tp: null });
         if (cur !== snap) this.toast(isNew ? 'لم تُضف العادة' : 'لم تُحفظ التغييرات', 'remove', () => this.set({ habits: cur })); };
-    const sw = { rm: this.swipe(() => this.set({ rmS: null })), np: this.swipe(() => this.set({ npSh: false, npId: null, npAsk: false, npDen: true, habits: noRemind(habits) })), ws: this.swipe(() => this.set({ wsO: false })), pv: this.swipe(() => this.set({ pvO: false })), ed: this.swipe(discardEditor), lib: this.swipe(() => this.set({ lib: false, libPk: null, libQ: '' })), lt: this.swipe(() => this.set({ letter: false })), bd: this.swipe(() => this.set({ fin: 0 })), tp: this.swipe(() => this.set({ tp: null })), cal: this.swipe(() => this.set({ calOpen: false })), wd: this.swipe(() => this.set({ wdOff: null, pxS: null })), px: this.swipe(() => this.set({ pxS: null, pxSeen: true })), cn: this.swipe(() => this.set({ cnS: null })), yd: this.swipe(() => this.set({ ydS: false, ydSeen: {} })) };
+    const sw = { rm: this.swipe(() => this.set({ rmS: null })), np: this.swipe(() => this.set({ npSh: false, npId: null, npAsk: false, npDen: true, habits: noRemind(habits) })), ws: this.swipe(() => this.set({ wsO: false })), pv: this.swipe(() => this.set({ pvO: false })), ed: this.swipe(discardEditor), lib: this.swipe(() => this.set({ lib: false, libPk: null, libQ: '' })), lt: this.swipe(() => this.set({ letter: false })), tr: this.swipe(() => this.set({ trO: false })), bd: this.swipe(() => this.set({ fin: 0 })), tp: this.swipe(() => this.set({ tp: null })), cal: this.swipe(() => this.set({ calOpen: false })), wd: this.swipe(() => this.set({ wdOff: null, pxS: null })), px: this.swipe(() => this.set({ pxS: null, pxSeen: true })), cn: this.swipe(() => this.set({ cnS: null })), yd: this.swipe(() => this.set({ ydS: false, ydSeen: {} })) };
     const HC = [['1', 'أخضر'], ['2', 'أزرق'], ['3', 'بنفسجي'], ['4', 'برتقالي'], ['5', 'وردي'], ['6', 'زيتوني']];
     const hcol = (h) => h.color || (isPrayA(h.a) && tg.pray ? '1' : '2');
     const edColors = ed ? HC.map(([k, l]) => { const on = hcol(ed) === k; return { l, on, c: 'var(--hc' + k + 'f)', ring: on ? '0 0 0 2px var(--bg), 0 0 0 4px var(--hc' + k + 'f)' : 'none', pick: () => updEd({ color: k }) }; }) : [];
@@ -610,11 +642,7 @@ export class Component extends Base {
     const sched = (off, h) => this.onDay(off, h);
     const ORD = ['', 'الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر'];
     const BR = (() => {
-      // the plant's age never goes down: days with at least one logged habit
-      const logged = (o) => loggedSet.has(o), firstLog = loggedMin, age = loggedSet.size;
-      const lv = age >= 365 ? 5 : age >= 100 ? 4 : age >= 30 ? 3 : age >= 7 ? 2 : 1, NX = [[7, 'نبتة صغيرة'], [30, 'نبتة يافعة'], [100, 'شجرة صغيرة'], [365, 'شجرة مزهرة']], nx = NX.find((x) => age < x[0]);
-      const plAgeT = age > 0 ? 'نبتتك عمرها ' + this.dwN(age) : 'نبتتك تبدأ مع أول عادة تسجّلها';
-      const plNextT = (nx ? this.dwN(nx[0] - age) + ' وتصير ' + nx[1] + '. ' : 'نبتتك أزهرت. ') + 'لو غبت لا تذبل، تنتظرك فقط.';
+      const logged = (o) => loggedSet.has(o), firstLog = loggedMin, T = this.treeText(this.treeDays());
       const hr = this.now().getHours(), night = day === 0 && allDay && hr >= 21;
       const tmr = ordFor(active.filter((h) => this.onDay(1, h) && !h.wt), this.wdI(1))[0];
       // the letter is about one month: the current one on its last day, or the month that has just ended
@@ -623,8 +651,8 @@ export class Component extends Base {
       if (s.letter) for (let o = m0; o <= mE; o++) { if (logged(o)) mX++; active.forEach((h) => { if (isDone(o, h)) mCnt[h.id] = (mCnt[h.id] || 0) + 1; }); }
       const mY = mE - m0 + 1, best = active.slice().sort((a, b) => (mCnt[b.id] || 0) - (mCnt[a.id] || 0))[0];
       const f0 = this.dt(firstLog == null ? 0 : firstLog), mIdx = (L0.y - f0.getFullYear()) * 12 + L0.m - f0.getMonth() + 1, ltOrd = ORD[mIdx + 1] || '';
-      return { plFD: this.plantV(1), plWB: this.plantV(2), plLb: this.plantV(2), plPr: this.plantV(lv), plLt: this.plantV(lv), plAgeT, plNextT,
-        ntShow: night, ntTxt: 'نبتتك كبرت يومًا. ' + (tmr ? 'نلتقي غدًا مع ' + tmr.name + '.' : 'نلتقي غدًا.'), bandBg: !canLog ? 'var(--away)' : allDay && !night ? 'var(--gs)' : 'var(--soft)',
+      return { ...T, trShow: !!s.trO, trOpen: () => this.set({ trO: true, lf: false }), lfShow: !!s.lf && tab === 'today' && screen === 'app',
+        ntShow: night, ntTxt: T.trGrew + (tmr ? 'نلتقي غدًا مع ' + tmr.name + '.' : 'نلتقي غدًا.'), bandBg: !canLog ? 'var(--away)' : allDay && !night ? 'var(--gs)' : 'var(--soft)',
         ltOpen: !!s.letter, ltClose: () => this.set({ letter: false }), ltTitle: mFirst ? 'شهرك الأول معنا' : this.L('شهر ' + mN[L0.m] + ' معنا', 'Your ' + mN[L0.m]),
         ltBody: 'سجّلت ' + this.dwA(mX) + ' من ' + this.ar(mY) + (best && mCnt[best.id] ? '، وأكثر عادة حافظت عليها «' + best.name + '».' : '.'), ltBtn: ltOrd ? 'أكمل الشهر ' + ltOrd : 'أكمل شهرك القادم' };
     })();
@@ -777,7 +805,7 @@ export class Component extends Base {
       return mkIns(Y.y0, this.L('أبرز ما في عامك', 'Highlight of your year'), (tops.length > 1 ? nHab(tops.length) : strong.name) + this.L('، ', ', ') + nOf(strong), 'أقوى عاداتك هذا العام', tops.length > 1 ? tops.map((x) => x.name) : [], 'gold', rows, m0 == null ? '' : mN[m0], this.L('الآن', 'Now'), this.L('مقارنة بأول شهر لك هذا العام', 'Compared with your first month this year')); });
     return {
       wbShow: !!s.wbOn && day === 0 && view === 'day' && habits.some((h) => !h.forever), noWb: (day === 0 || todayList.length > 0) && !(s.wbOn && day === 0 && view === 'day' && habits.some((h) => !h.forever)), ydPillShow: ydShow && !(s.wbOn && day === 0),
-      wbTxt: 'نبتتك ما زالت هنا. ابدأ من اليوم بعادة واحدة.',
+      wbTxt: BR.trWait,
       wbStart: (e) => { const sc = e && e.currentTarget && e.currentTarget.closest('.sc'); this.set({ wbOn: false }); setTimeout(() => { const r = sc && [...sc.querySelectorAll('.hrow')].find((x) => x.offsetParent); if (r) { r.scrollIntoView({ behavior: this.lessMotion() ? 'auto' : 'smooth', block: 'center' }); try { r.focus({ preventScroll: true }); } catch (x) {} } }, 60); },
       wbYd: () => this.set({ wbOn: false, ydS: true, ydSeen: {}, ydHide: false }),
       fdList: (() => { const row = (n, sub, i, on, tap, got) => ({ n, sub, on: on ? 'true' : 'false', tap, got, sep: i ? '1px solid var(--sur2)' : '0', bg: on ? 'var(--soft)' : 'transparent', cbg: on ? 'var(--acc)' : 'var(--soft)', cfg: on ? 'var(--acct)' : 'var(--acc)', oP: on ? 0 : 1, oC: on ? 1 : 0 });
@@ -958,12 +986,12 @@ export class Component extends Base {
       edForever: () => this.set({ finS: s.edit }),
       closeEditor: () => { const n = parseInt(s.edTgRaw, 10); if (s.edTgRaw != null && n > 10000) return this.set({ edTgBad: true }); this.set({ edit: null, linkOpen: false, dnOpen: false, confirmDel: false, edTgRaw: null, edTgBad: false }); },
       showBackup: !!s.backup, openBackup: () => this.set({ backup: true }), closeBackup: () => this.set({ backup: false }),
-      autoOn: s.auto !== false, autoBg: s.auto !== false ? 'var(--acc)' : 'var(--bd)', autoSide: s.auto !== false ? 'inset-inline-end' : 'inset-inline-start', toggleAuto: () => { const on = s.auto === false; if (!on) return this.set({ auto: false }); const data = { format: 'habits-backup', version: 1, habits, done, cnt, dayOrd: s.dayOrd || {} };
+      autoOn: s.auto !== false, autoBg: s.auto !== false ? 'var(--acc)' : 'var(--bd)', autoSide: s.auto !== false ? 'inset-inline-end' : 'inset-inline-start', toggleAuto: () => { const on = s.auto === false; if (!on) return this.set({ auto: false }); const data = this.backupData(habits, done, cnt);
         this.set({ auto: true, bks: [this.snapBk(data, JSON.stringify(data, null, 2).length, true)].concat(s.bks || []).slice(0, 10) }); this.toast('حُفظت أول نسخة تلقائية، والتالية يوم الجمعة', 'ok'); },
       backups: (s.bks || []).map((b, i) => { const d = new Date(b.at), now = new Date(), same = d.toDateString() === now.toDateString(), WDn = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'], MNn = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
         const hh = d.getHours(), tm = this.ar(hh % 12 || 12) + ':' + (d.getMinutes() < 10 ? this.ar(0) : '') + this.ar(d.getMinutes()) + (hh < 12 ? ' ص' : ' م');
         return { t: same ? 'اليوم ' + tm : WDn[d.getDay()] + ' ' + this.ar(d.getDate()) + ' ' + MNn[d.getMonth()] + ' · ' + tm, sub: (b.auto ? 'نسخة تلقائية' : 'نسخة يدوية') + ' · ' + nW(b.data.habits.length) + ' · ' + this.ar(Math.max(0.1, b.size / 1024).toFixed(1)) + ' ك.ب', sep: i ? '1px solid var(--bd)' : '0',
-          restore: () => { if (!habits.some((h) => !h.forever)) { this.set({ fdM: false, habits: b.data.habits, done: b.data.done, cnt: b.data.cnt, dayOrd: b.data.dayOrd }); return this.toast('تمت الاستعادة: ' + nW(b.data.habits.length), 'ok', () => this.set({ habits, done, cnt })); }
+          restore: () => { if (!habits.some((h) => !h.forever)) { this.set({ fdM: false, habits: b.data.habits, done: b.data.done, cnt: b.data.cnt, dayOrd: b.data.dayOrd, grown: b.data.grown || {} }); return this.toast('تمت الاستعادة: ' + nW(b.data.habits.length), 'ok', () => this.set({ habits, done, cnt, grown: s.grown })); }
             this.set({ imp: { name: (same ? 'اليوم ' + tm : WDn[d.getDay()] + ' ' + this.ar(d.getDate()) + ' ' + MNn[d.getMonth()]), ok: true, n: b.data.habits.length, data: b.data } }); } }; }),
       bkNone: !(s.bks || []).length,
       doExport: () => { const d = new Date(), pad = (x) => (x < 10 ? '0' : '') + x, fn = 'tammat-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.json';
@@ -973,7 +1001,7 @@ export class Component extends Base {
       onImport: (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
         const rd = new FileReader(); rd.onload = () => { const data = this.parseBackup(rd.result);
           if (!data) return this.set({ imp: { name: f.name, ok: false, n: 0 } });
-          if (!habits.some((h) => !h.forever)) { this.set(Object.assign({}, data.settings, { fdM: false, habits: data.habits, done: data.done, cnt: data.cnt, dayOrd: data.dayOrd })); return this.toast('تمت الاستعادة: ' + nW(data.habits.length), 'ok', () => this.set(Object.assign({}, oldSet, { habits, done, cnt }))); }
+          if (!habits.some((h) => !h.forever)) { this.set(Object.assign({}, data.settings, { fdM: false, habits: data.habits, done: data.done, cnt: data.cnt, dayOrd: data.dayOrd, grown: data.grown })); return this.toast('تمت الاستعادة: ' + nW(data.habits.length), 'ok', () => this.set(Object.assign({}, oldSet, { habits, done, cnt, grown: s.grown }))); }
           this.set({ imp: { name: f.name, ok: true, n: data.habits.length, data } }); }; rd.onerror = () => this.set({ imp: { name: f.name, ok: false, n: 0 } }); rd.readAsText(f); },
       hasImp: !!s.imp, impOk: !!(s.imp && s.imp.ok), impBad: !!(s.imp && !s.imp.ok), impName: s.imp ? s.imp.name : '',
       impTitle: s.imp && s.imp.ok ? 'استيراد هذه النسخة؟' : 'تعذّر قراءة الملف',
@@ -981,11 +1009,11 @@ export class Component extends Base {
       impMergeL: 'دمج العادات', impRepL: 'استبدال عاداتي بالملف',
       impIcBg: s.imp && !s.imp.ok ? '#fbe4df' : 'var(--soft)', impIc: s.imp && !s.imp.ok ? '#b3261e' : 'var(--acc)',
       impMerge: () => { const I = s.imp, D = I && I.data; if (!D) return this.set({ imp: null }); const m = this.mergeIn({ habits, done, cnt }, D);
-        this.set({ imp: null, fdM: false, habits: m.habits, done: m.done, cnt: m.cnt });
-        this.toast(m.added ? 'دُمجت ' + nW(m.added) + ' جديدة مع عاداتك' : 'دُمج السجل، ولا عادات جديدة', 'ok', () => this.set({ habits, done, cnt })); },
+        this.set({ imp: null, fdM: false, habits: m.habits, done: m.done, cnt: m.cnt, grown: Object.assign({}, s.grown, D.grown) });
+        this.toast(m.added ? 'دُمجت ' + nW(m.added) + ' جديدة مع عاداتك' : 'دُمج السجل، ولا عادات جديدة', 'ok', () => this.set({ habits, done, cnt, grown: s.grown })); },
       impReplace: () => { const I = s.imp, D = I && I.data; if (!D) return this.set({ imp: null });
-        this.set(Object.assign({}, D.settings, { imp: null, fdM: false, habits: D.habits, done: D.done, cnt: D.cnt, dayOrd: D.dayOrd || {} }));
-        this.toast('استُبدلت عاداتك بالملف', 'ok', () => this.set(Object.assign({}, oldSet, { habits, done, cnt, dayOrd: s.dayOrd }))); },
+        this.set(Object.assign({}, D.settings, { imp: null, fdM: false, habits: D.habits, done: D.done, cnt: D.cnt, dayOrd: D.dayOrd || {}, grown: D.grown || {} }));
+        this.toast('استُبدلت عاداتك بالملف', 'ok', () => this.set(Object.assign({}, oldSet, { habits, done, cnt, dayOrd: s.dayOrd, grown: s.grown }))); },
       impCancel: () => this.set({ imp: null }),
       bkHT: 'عاداتك محفوظة على هاتفك', bkHS: this.L('احفظ نسخة في ملفات الهاتف أيضًا، فهي تبقى معك لو غيّرت الهاتف', 'Save a copy to your files too, so it stays with you if you change phones'),
       showSettings: !!s.settings, closeSettings: () => this.set({ settings: false }), isDarkNow: darkNow, isLightNow: !darkNow, themeAria: darkNow ? 'الوضع الفاتح' : 'الوضع الغامق', flipTheme: () => this.set({ theme: darkNow ? 'light' : 'dark' }),

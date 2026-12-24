@@ -64,3 +64,11 @@ body{background:#f6f5f1}
 .app{--away:#e7e4dc;--dotN:#bdb8a9}.app.dark{--away:#2a2e2b;--dotN:#5c6562}@media (prefers-color-scheme: dark){.app.sys{--away:#2a2e2b;--dotN:#5c6562}}
 .awring:active{filter:brightness(.92)}
 .stmk{transition:inset-inline-start .3s cubic-bezier(.2,.8,.2,1)}
+.app{--tgl:#ffe48a}.app.dark{--tgl:#a8862f}@media (prefers-color-scheme: dark){.app.sys{--tgl:#a8862f}}
+.tglow{fill:none;stroke:var(--tgl);stroke-linejoin:round}
+.tnew{animation:tnew .6s .15s cubic-bezier(.3,1.4,.5,1) both}@keyframes tnew{from{transform:scale(.15)}to{transform:scale(1)}}
+.lfc{animation:lfc 2.6s ease both}@keyframes lfc{0%{opacity:0;transform:translateY(16px)}9%,90%{opacity:1;transform:none}100%{opacity:0;transform:translateY(8px)}}.lfc .tnew{animation-delay:.35s}.tplay .tnew{animation:none}
+.trng{-webkit-appearance:none;appearance:none;display:block;width:100%;height:32px;margin:0;background:none;touch-action:none}
+.trng::-webkit-slider-runnable-track{height:6px;border-radius:99px;background:linear-gradient(to right,var(--acc) var(--p),var(--sur2) 0)}[dir=rtl] .trng::-webkit-slider-runnable-track{background:linear-gradient(to left,var(--acc) var(--p),var(--sur2) 0)}
+.trng::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-8px;border-radius:50%;background:var(--sur);border:3px solid var(--acc)}
+@media (prefers-reduced-motion: reduce){.tnew,.lfc{animation:none}}

@@ -1,7 +1,7 @@
 import './fonts.css';
 import './app.css';
 import { h, render } from 'preact';
-import { SAVED, cleanHabit, dayNum, isoToNum, numToIso } from './base.js';
+import { SAVED, cleanHabit, dayNum, isoToNum, keptDays, numToIso } from './base.js';
 import { isNative, isYearApp, leaveApp, load, locate, notifyAllowed, onBackButton, onMarked, save, saveFile, setBars, setPrivate, setReminders, takeMarks, unlock } from './platform.js';
 import { localNames } from './names.js';
 import { nearestPlace } from './places.js';
@@ -71,9 +71,9 @@ async function readSaved() {
   if (!(data && data.onb) && await isYearApp) data = (await import('./sample.js')).sampleYear(new Date(), phoneLang());
   if (!data) return { bks: bks || [] };
   const today = numToIso(dayNum(new Date())), habits = (data.habits || []).map((x) => cleanHabit(x, today)).filter(Boolean), ids = new Set(habits.map((x) => x.id));
-  // the record of a deleted habit goes once the chance to undo has passed
+  // the record of a deleted habit goes once the chance to undo has passed; its days stay in the tree
   const keep = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => ids.has(k.slice(k.indexOf(':') + 1))));
-  return { ...data, habits, done: keep(data.done), cnt: keep(data.cnt), bks: bks || [] };
+  return { ...data, habits, done: keep(data.done), cnt: keep(data.cnt), grown: keptDays(habits, data.done, data.grown), bks: bks || [] };
 }
 
 // Runs when the app opens or comes back: a new day, the weekly backup, the month letter, welcome back.
