@@ -56,9 +56,21 @@ export class Component extends Base {
         S.mh = par.style.minHeight; par.style.minHeight = par.offsetHeight + 'px'; // a shorter new page must not make the screen scroll under the finger
         par.appendChild(c); S.cl = c; }
       S.dir = (sg > 0) === S.rtl ? 1 : -1; put(S.base + S.dir); };
+    // The first tap after a swipe. The browser takes that swipe for a scroll that still runs on, and spends the next tap on stopping it;
+    // and while the new page is sliding in, its buttons are not under the finger yet. So the page is put in place at once,
+    // and the tap is given by hand to what is then under the finger.
+    const tapNext = (S) => { const t0 = now(), grab = (ev) => { document.removeEventListener('touchstart', grab, true); const hit = ev.target, f = ev.touches[0], t1 = now(), par = S.el && S.el.parentNode;
+        if (ev.touches.length > 1 || t1 - t0 > 4000) return;
+        if (this[key] === S && par && par.contains(hit)) { S.end(); if (!S.el.contains(hit)) on.s({ touches: ev.touches, currentTarget: S.el, target: hit, base: S.now }); }
+        const drop = () => { hit.removeEventListener('touchend', up); hit.removeEventListener('touchcancel', drop); }, up = (u) => { drop(); const c = u.changedTouches[0]; if (c.identifier !== f.identifier || now() - t1 > 500 || Math.hypot(c.clientX - f.clientX, c.clientY - f.clientY) > SLOP) return;
+          if (u.cancelable) u.preventDefault();
+          else { const own = (k) => { if (k.isTrusted) { k.stopPropagation(); k.preventDefault(); } }; document.addEventListener('click', own, true); setTimeout(() => document.removeEventListener('click', own, true), 400); } // never twice
+          const z = document.elementFromPoint(c.clientX, c.clientY); if (z) z.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window })); };
+        hit.addEventListener('touchend', up, { passive: false }); hit.addEventListener('touchcancel', drop); };
+      document.addEventListener('touchstart', grab, { capture: true, passive: true }); };
     const on = {
       s: (e) => { const t = e.touches[0], el = e.currentTarget; const old = this[key]; if (e.touches.length > 1) return; if (old) old.end();
-        const S = this[key] = { base: old && old.now != null ? old.now : get(), id: t.identifier, x: t.clientX, y: t.clientY, w: ((el && el.offsetWidth) || window.innerWidth) + (fx === 'cube' ? 0 : 20), vw: window.innerWidth, el, ax: '', lx: t.clientX, lt: now(), v: 0, max: 0,
+        const S = this[key] = { base: e.base != null ? e.base : old && old.now != null ? old.now : get(), id: t.identifier, x: t.clientX, y: t.clientY, w: ((el && el.offsetWidth) || window.innerWidth) + (fx === 'cube' ? 0 : 20), vw: window.innerWidth, el, ax: '', lx: t.clientX, lt: now(), v: 0, max: 0,
         rtl: (typeof getComputedStyle === 'function' && el ? getComputedStyle(el).direction : 'rtl') === 'rtl', rm: rmF() }, on1 = e.target, off = () => { on1.removeEventListener('touchmove', on.m); on1.removeEventListener('touchend', fin); on1.removeEventListener('touchcancel', fin); document.removeEventListener('visibilitychange', hid); }, fin = (ev) => { if (![...ev.changedTouches].some((x) => x.identifier === S.id)) return; off(); if (this[key] === S) on.e(); }, hid = () => { if (this[key] === S) S.end(); };
         S.end = () => { off(); S.over = true; if (S.sg) done(S, !!S.far); else if (this[key] === S) this[key] = null; };
         on1.addEventListener('touchmove', on.m, { passive: true }); on1.addEventListener('touchend', fin); on1.addEventListener('touchcancel', fin); document.addEventListener('visibilitychange', hid); },
@@ -68,7 +80,7 @@ export class Component extends Base {
         S.dx = S.sg * Math.max(0, Math.min(S.w, dx * S.sg - SLOP)); S.max = Math.max(S.max, Math.abs(S.dx)); paint(S, S.dx); },
       e: () => { const S = this[key]; if (!S || S.an) return; if (S.ax !== 'x' || !S.sg) { this[key] = null; return; }
         const dx = S.dx || 0, W = S.w, far = Math.abs(dx) >= S.max * 0.5 && S.v * S.sg > -0.3;
-        S.far = far; if (S.rm) { done(S, far); return; }
+        S.far = far; tapNext(S); if (S.rm) { done(S, far); return; }
         const to = far ? S.sg * W : 0, from = dx, dur = (fx === 'cube' ? 420 : 300) * Math.max(0.45, Math.abs(to - from) / W), t0 = now(); S.an = true;
         const tick = () => { if (S.over) return; const k = Math.min(1, (now() - t0) / dur), ez = 1 - Math.pow(1 - k, 3); paint(S, from + (to - from) * ez);
           if (k < 1) raf(tick); else done(S, far); };
