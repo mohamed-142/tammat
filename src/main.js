@@ -19,7 +19,7 @@ function persist(state) {
   if (saving) { again = true; return saving; }
   const data = {}; SAVED.forEach((k) => { if (state[k] !== undefined) data[k] = state[k]; });
   saving = save({ data: { v: 1, ...data }, bks: state.bks || [] }).then(() => { saving = null; if (again) { again = false; persist(app.state); } },
-    () => { saving = null; app.toast(app.L('تعذّر الحفظ. تأكد أن في هاتفك مساحة.', 'Couldn’t save. Check your phone has free space.'), 'del'); });
+    () => { saving = null; app.problem(app.L('تعذّر الحفظ. تأكد أن في هاتفك مساحة.', 'Couldn’t save. Check your phone has free space.'), 'del'); });
   return saving;
 }
 
@@ -128,7 +128,7 @@ async function start(quick) {
   if (quick) saved.screen = saved.onb ? 'app' : 'welcome';
   render(null, document.getElementById('app'));
   render(h(Component, { saved, onLocked: askUnlock, onChange: persist, onLang: async () => { await persist(app.state); await saving; const st = app.state.settings; await start(true); if (st) app.setState({ settings: true }); }, attach: (c) => { app = c; if (!isNative) window.__app = c; } }), document.getElementById('app'));
-  if (failed) app.toast(app.L('تعذّر فتح بياناتك. أغلق التطبيق وافتحه من جديد.', 'Couldn’t open your data. Close the app and open it again.'), 'del');
+  if (failed) app.problem(app.L('تعذّر فتح بياناتك. أغلق التطبيق وافتحه من جديد.', 'Couldn’t open your data. Close the app and open it again.'), 'del');
   else { arrive(); onReturn(); }
   if (saved.appLock) setPrivate((hidden = true));
   if (saved.locked) askUnlock();
