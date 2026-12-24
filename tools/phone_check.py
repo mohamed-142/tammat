@@ -17,7 +17,9 @@ def shot(name):
     global shots; shots += 1
     with open('%s/%02d-%s.png' % (OUT, shots, name), 'wb') as f: f.write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True, timeout=60).stdout)
 def screen():
-    sh('uiautomator dump /sdcard/ui.xml', ok=False)
+    # without the rm, a look that fails would show the screen from the time before
+    said = sh('rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml 2>&1', ok=False).strip()
+    if 'dumped' not in said: print('could not read the screen:', said[-200:], flush=True)
     return sh('cat /sdcard/ui.xml', ok=False)
 def nodes(xml):
     try: return list(ET.fromstring(xml).iter('node'))
@@ -142,8 +144,12 @@ def pin():
     time.sleep(1); sh('input text 1234'); time.sleep(1); sh('input keyevent KEYCODE_ENTER'); time.sleep(3)
 sh('input swipe 500 700 500 2000 200'); time.sleep(1); tap('Lock app|قفل التطبيق', only={'checkable': 'true'}); pin()
 find('Lock app|قفل التطبيق', only={'checked': 'true'}); time.sleep(1); print('The lock is on')
-force_stop(); start(); time.sleep(6)
-if 'Your habits today' in screen(): raise SystemExit('The app opened without the lock')
+force_stop(); start(); end = time.time() + 20
+while time.time() < end and not asking(): time.sleep(.5)
+ui = screen(); shot('locked')
+if not asking() or 'Your habits today' in ui:
+    print('In front:', sh('dumpsys window | grep mCurrentFocus', ok=False).strip()); print(ui[:3000]); print(sh('logcat -d -t 3000 | grep -iE "tammat|biometric|Capacitor" | tail -60', ok=False))
+    raise SystemExit('The app opened without the lock')
 pin(); find('Your habits today|عاداتك اليوم'); print('The lock works')
 tap('Settings|الإعدادات'); tap('Lock app|قفل التطبيق', only={'checkable': 'true'}); pin(); sh('locksettings clear --old 1234', ok=False)
 [sh('input swipe 500 1800 500 700 300') for _ in range(2)]; tap('Backup and restore|النسخ الاحتياطي'); tap('Create backup now|إنشاء نسخة'); time.sleep(2); shot('backup')
