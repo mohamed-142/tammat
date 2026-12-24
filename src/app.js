@@ -346,17 +346,17 @@ export class Component extends Base {
       const wt = h.wt || 0, wn = wt ? wtN(wOf(day), h) : 0, wGold = !!wt && !d && wn >= wt, wRun = wt ? wtRun(wOf(day), h) : 0;
       const wdi = this.wdI(day), nm = (h.dn && h.dn[wdi]) || h.name;
       const ic = isCnt(h), cv = ic ? cntOf(day, h) : 0;
-      return { name: wGold ? nm + ': أكملت هدف الأسبوع' : nm, done: d, sep: hi ? '1px solid var(--sur2)' : '0', remind: FEATURES.notif && h.remind && tg.notif && !wt, aria: 'علّم على ' + nm, hasLink: !!h.link && !wGold,
+      return { name: wGold ? nm + ': أكملت هدف الأسبوع' : nm, done: d, sep: hi ? '1px solid var(--sur2)' : '0', remind: FEATURES.notif && h.remind && tg.notif && !wt, aria: canLog ? 'علّم على ' + nm : day > 0 ? nm : nm + (d ? this.L('، تمت', ', done') : this.L('، لم تتم', ', not done')), hasLink: !!h.link && !wGold,
         isWt: !!wt && !wGold, wGold, wtTxt: wt ? (wn ? this.ar(Math.min(wn, wt)) + ' من ' : 'الهدف ') + this.ar(wt) + ' هذا الأسبوع' : '', wGoldTxt: wGold ? this.ar(wt) + ' من ' + this.ar(wt) + (wRun > 1 ? ' · ' + wkTxt(wRun) : '') : '',
         wtDots: wt ? Array.from({ length: wt }, (_, q) => ({ c: q < wn ? (wGold ? 'var(--gold)' : 'var(--acc)') : 'var(--bd)' })) : [], notWt: !wt || !wGold,
-        isCnt: ic, notCnt: !ic && !wGold, cntTxt: ic ? cntSub(day, h) : '', cntFg: d ? 'inherit' : 'var(--ink)', cntW: ic ? Math.min(100, Math.round(cv / h.target * 100)) : 0, plusShow: ic && !d,
+        isCnt: ic, notCnt: !ic && !wGold, cntTxt: ic ? cntSub(day, h) : '', cntFg: d ? 'inherit' : 'var(--ink)', cntW: ic ? Math.min(100, Math.round(cv / h.target * 100)) : 0, plusShow: ic && !d && canLog, seenDone: !canLog && d && !wGold, seenNot: !canLog && !d && !wGold,
         plusAria: 'أضف إلى ' + nm, openCnt: () => { if (!canLog) return this.toast(day > 0 ? 'لم يأتِ هذا اليوم بعد. يمكنك التسجيل لليوم وأمس فقط' : 'يمكنك التسجيل لليوم وأمس فقط', 'remove'); openCnt(day, h); },
         openLink: () => openUrl(h.link),
         when: this.whenTxt(h, tg.pray),
         boxBg: d ? 'var(--acc)' : 'transparent', boxBd: d ? 'var(--acc)' : 'var(--bd)',
         strike: 'none', op: 1, rowBg: wGold ? 'var(--gs)' : d ? 'var(--ckb)' : 'var(--sur)', rowBd: d ? 'var(--ckd)' : 'var(--bd)', nameFg: wGold ? 'var(--gi)' : d ? 'var(--mut)' : 'var(--ink)', nameFw: wGold ? 600 : 500,
-        boxOp: canLog ? 1 : 0.45, locked: !canLog, toggle: () => { if (!canLog) return; this.set({ done: Object.assign({}, done, { [k]: !d }) }); if (!d) this.markJust(h.id, day); else this.unJust(h.id, day); },
-        role: 'checkbox', ariaChk: d ? 'true' : 'false', cur: canLog ? 'pointer' : 'default', boxShow: !wGold && !(ic && !d), hid: h.id,
+        boxOp: 1, locked: !canLog, toggle: () => { if (!canLog) return; this.set({ done: Object.assign({}, done, { [k]: !d }) }); if (!d) this.markJust(h.id, day); else this.unJust(h.id, day); },
+        role: canLog ? 'checkbox' : 'group', ariaChk: canLog ? (d ? 'true' : 'false') : null, cur: canLog ? 'pointer' : 'default', boxShow: canLog && !wGold && !(ic && !d), hid: h.id,
         jp: (s.jm || {})[day + ':' + h.id] || 0, cls: ['', 'hjust', 'hout', 'hin'][(s.jm || {})[day + ':' + h.id] || 0] };
     });
     const nDone = todayList.filter((x) => x.done).length;
@@ -480,10 +480,10 @@ export class Component extends Base {
     const edTicks = STEPS.map((v, i) => { const on = i === eoi;
       return { l: v ? this.ar(Math.abs(v)) : 'الأذان', on, aria: v ? (v < 0 ? 'قبل بـ' : 'بعد بـ') + this.ar(Math.abs(v)) + ' دقيقة' : 'مع الأذان',
         fg: on ? 'var(--acc)' : 'var(--mut)', fw: on ? 700 : 500, fs: v ? 15 : 12, pick: () => updEd({ off: v, rel: null }) }; });
-    const PT = this.ptMin();
+    const PT = this.ptMin(), dayPT = day > 0 ? this.prTimes(s, day) : PT;
     const PN = [['fajr', 'الفجر'], ['sunrise', 'الشروق'], ['dhuhr', 'الظهر'], ['asr', 'العصر'], ['maghrib', 'المغرب'], ['isha', 'العشاء']];
-    const ptList = PN.map(([k, n]) => { const cnt = active.filter((h) => h.a === k).length; const past = PT[k] < cityMinutes(this.prCity(s), this.now()), next = k === PV.prNextK;
-      return { n, t: this.clock(PT[k]), h: cnt ? this.L(cnt === 1 ? 'عادة واحدة' : cnt === 2 ? 'عادتان' : this.ar(cnt) + (cnt > 10 ? ' عادة' : ' عادات'), cnt === 1 ? '1 habit' : cnt + ' habits') : '', fw: next ? 700 : 400, op: past ? 0.55 : 1,
+    const ptList = PN.map(([k, n]) => { const cnt = active.filter((h) => h.a === k).length; const past = day === 0 && PT[k] < cityMinutes(this.prCity(s), this.now()), next = day === 0 && k === PV.prNextK;
+      return { n, t: this.clock(dayPT[k]), h: cnt ? this.L(cnt === 1 ? 'عادة واحدة' : cnt === 2 ? 'عادتان' : this.ar(cnt) + (cnt > 10 ? ' عادة' : ' عادات'), cnt === 1 ? '1 habit' : cnt + ' habits') : '', fw: next ? 700 : 400, op: past ? 0.55 : 1,
         dot: next ? 'var(--acc)' : 'var(--bd)', ic: next ? 'var(--acc)' : 'var(--mut)', k: { fajr: k === 'fajr', sunrise: k === 'sunrise', dhuhr: k === 'dhuhr', asr: k === 'asr', maghrib: k === 'maghrib', isha: k === 'isha' }, bg: next ? 'var(--soft)' : 'transparent' }; });
     const dnSel = s.dnDay != null ? s.dnDay : 6;
     const anchors = [['fajr', 'الفجر'], ['dhuhr', 'الظهر'], ['asr', 'العصر'], ['maghrib', 'المغرب'], ['isha', 'العشاء']];
@@ -622,7 +622,7 @@ export class Component extends Base {
       const mY = mE - m0 + 1, best = active.slice().sort((a, b) => (mCnt[b.id] || 0) - (mCnt[a.id] || 0))[0];
       const f0 = this.dt(firstLog == null ? 0 : firstLog), mIdx = (L0.y - f0.getFullYear()) * 12 + L0.m - f0.getMonth() + 1, ltOrd = ORD[mIdx + 1] || '';
       return { plFD: this.plantV(1), plWB: this.plantV(2), plLb: this.plantV(2), plPr: this.plantV(lv), plLt: this.plantV(lv), plAgeT, plNextT,
-        ntShow: night, ntTxt: 'نبتتك كبرت يومًا. ' + (tmr ? 'نلتقي غدًا مع ' + tmr.name + '.' : 'نلتقي غدًا.'), bandBg: allDay && !night ? 'var(--gs)' : 'var(--soft)',
+        ntShow: night, ntTxt: 'نبتتك كبرت يومًا. ' + (tmr ? 'نلتقي غدًا مع ' + tmr.name + '.' : 'نلتقي غدًا.'), bandBg: !canLog ? 'var(--away)' : allDay && !night ? 'var(--gs)' : 'var(--soft)',
         ltOpen: !!s.letter, ltClose: () => this.set({ letter: false }), ltTitle: mFirst ? 'شهرك الأول معنا' : this.L('شهر ' + mN[L0.m] + ' معنا', 'Your ' + mN[L0.m]),
         ltBody: 'سجّلت ' + this.dwA(mX) + ' من ' + this.ar(mY) + (best && mCnt[best.id] ? '، وأكثر عادة حافظت عليها «' + best.name + '».' : '.'), ltBtn: ltOrd ? 'أكمل الشهر ' + ltOrd : 'أكمل شهرك القادم' };
     })();
@@ -670,6 +670,14 @@ export class Component extends Base {
           if (left === 0) setTimeout(() => this.set({ ydHide: true, ydFade: false, ydS: false }), 450); } }; }).sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0)).map((r, i, arr) => Object.assign(r, { sep: i && !(r.done && !arr[i - 1].done) ? '1px solid var(--sur2)' : '0', hd: r.done && (i === 0 || !arr[i - 1].done) }));
     const nW = (n) => n === 1 ? 'عادة واحدة' : n === 2 ? 'عادتان' : n <= 10 ? this.ar(n) + ' عادات' : this.ar(n) + ' عادة';
     const ydShow = view === 'day' && day === 0 && !s.ydHide && (yUn.length > 0 || !!s.ydFade);
+    // any day but today: the ring turns into the way back, and a line under it says what day this is
+    const awV = (() => { const none = !todayList.length, t0 = WDa[dt(0).getDay()] + ' ' + this.ar(dt(0).getDate());
+      const T = day === 1 ? this.L('هذا يوم غد', 'This is tomorrow') : day > 1 ? this.L('هذا يوم قادم', 'This day is ahead') : day === -1 ? this.L('هذا يوم أمس', 'This is yesterday') : firstOff == null || day < firstOff ? this.L('قبل أن تبدأ', 'Before you started') : this.L('هذا يوم مضى', 'This day has passed');
+      const sub = none ? this.L('لا عادات في هذا اليوم', 'No habits on this day') : day === 1 ? this.L('التسجيل يفتح غدًا', 'You can log it tomorrow') : day > 1 ? this.L('التسجيل يفتح في يومه', 'You can log it when it comes') : day === -1 ? this.L('ما زال بإمكانك التسجيل فيه', 'You can still log it') : this.L('للعرض فقط', 'View only');
+      return { awN: none || day === 0 || day === -1 ? '' : day > 0 ? nW(actDay.length) : this.L('تمت ' + this.ar(nDone) + ' من ' + this.ar(actDay.length), nDone + ' of ' + actDay.length + ' done'), dayAway: day !== 0, dayHere: day === 0, awT: T, awSub: sub, awA: this.L('عد إلى', 'Back to'), awB: this.L('اليوم', 'Today'), awC: t0, awAria: this.L('عد إلى اليوم، ', 'Back to today, ') + t0,
+        awGo: (e) => { const sc = e.currentTarget.closest('.app').querySelector('.sc'); if (sc) sc.scrollTop = 0; this.set({ day: 0, stW: null, tdCmp: false }); },
+        prPill: !!tg.pray && day >= 0, prPillA: day === 0 ? PV.prNextAria : this.L('مواقيت ', 'Prayer times, ') + gS(day), prPillT: day === 0 ? PV.prNextLabel : this.L('فجر ' + WDa[dt(day).getDay()], WDa[dt(day).getDay()] + ' Fajr') + ' ' + this.prClock(dayPT.fajr), prPillIn: day === 0 ? PV.prNextIn : '', prPillIc: day === 0 ? PV.prIc : { fajr: true },
+        prPillNote: day === 0 ? PV.prNote : this.L('مواقيت ' + this.prCName(this.prCity(s)) + ' يوم ' + gS(day) + '.', this.prCName(this.prCity(s)) + ' times for ' + gS(day) + '.') }; })();
     const stkT = (n) => n === 2 ? 'يومان متتاليان' : n <= 10 ? this.ar(n) + ' أيام متتالية' : this.ar(n) + ' يومًا متتاليًا';
     const streakOf = (h) => { let n = 0, sh = false, pOff = null; for (let off = isDone(0, h) ? 0 : -1; off >= this.sn(h); off--) { if (!sched(off, h)) continue;
         if (isDone(off, h)) n++; else if (protOf(off, h)) { sh = true; if (pOff == null) pOff = off; } else if (off === -1) continue; else break; } return { n, sh, pOff }; };
@@ -682,7 +690,7 @@ export class Component extends Base {
       else if (st.n === 1 && isDone(0, h)) { let before = false; for (let o = -1; o > -120 && !before; o--) if (sched(o, h) && isDone(o, h)) before = true; r.stk = before ? 'بداية جديدة' : 'بداية موفقة'; }
       r.stkOn = !!r.stk; r.stkSh = r.stkOn && st.n >= 2 && st.pOff != null && st.pOff >= -7;
       r.openSh = (e) => { if (e && e.stopPropagation) e.stopPropagation(); this.set({ pxS: { id: h.id, off: st.pOff } }); }; });
-    todayList.forEach((r) => { r.tap = () => { if (r.locked) return; if (r.isCnt && !r.wGold) r.openCnt(); else r.toggle(); }; r.key = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); r.tap(); } };
+    todayList.forEach((r) => { r.tap = () => { if (r.locked) return this.toast(day > 0 ? 'لم يأتِ هذا اليوم بعد. يمكنك التسجيل لليوم وأمس فقط' : 'يمكنك التسجيل لليوم وأمس فقط', 'remove'); if (r.isCnt && !r.wGold) r.openCnt(); else r.toggle(); }; r.key = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); r.tap(); } };
       r.openLink0 = r.openLink; r.openLink = (e) => { if (e && e.stopPropagation) e.stopPropagation(); r.openLink0(); };
       if (r.cls === 'hjust' && r.stkOn && r.stkN >= 2) r.stk = (r.stkN === 2 ? 'يوم' : this.ar(r.stkN - 1)) + ' ← ' + r.stk; });
     // a finished row stays in its own slot (hidden) so the rows around it keep their place while it moves
@@ -764,7 +772,7 @@ export class Component extends Base {
       const rows = m0 == null || m0 === MO ? [] : R.map((x) => { const h = habits.find((z) => z.id === x.id), [a, b] = monOff(YR, m0), c0 = countIn(h, a, b), c1 = countIn(h, mS0, 0); return { x, c0, c1 }; }).filter((r) => r.c0.den && r.c1.den).sort((a, b) => b.c1.p - a.c1.p).slice(0, 3).map(({ x, c0, c1 }) => cmpRow(x.name, this.ar(c0.p) + '٪', this.ar(c1.p) + '٪', c1.p - c0.p));
       return mkIns(Y.y0, this.L('أبرز ما في عامك', 'Highlight of your year'), (tops.length > 1 ? nHab(tops.length) : strong.name) + this.L('، ', ', ') + nOf(strong), 'أقوى عاداتك هذا العام', tops.length > 1 ? tops.map((x) => x.name) : [], 'gold', rows, m0 == null ? '' : mN[m0], this.L('الآن', 'Now'), this.L('مقارنة بأول شهر لك هذا العام', 'Compared with your first month this year')); });
     return {
-      wbShow: !!s.wbOn && day === 0 && view === 'day' && habits.some((h) => !h.forever), noWb: !(s.wbOn && day === 0 && view === 'day' && habits.some((h) => !h.forever)), ydPillShow: ydShow && !(s.wbOn && day === 0),
+      wbShow: !!s.wbOn && day === 0 && view === 'day' && habits.some((h) => !h.forever), noWb: (day === 0 || todayList.length > 0) && !(s.wbOn && day === 0 && view === 'day' && habits.some((h) => !h.forever)), ydPillShow: ydShow && !(s.wbOn && day === 0),
       wbTxt: 'نبتتك ما زالت هنا. ابدأ من اليوم بعادة واحدة.',
       wbStart: (e) => { const sc = e && e.currentTarget && e.currentTarget.closest('.sc'); this.set({ wbOn: false }); setTimeout(() => { const r = sc && [...sc.querySelectorAll('.hrow')].find((x) => x.offsetParent); if (r) { r.scrollIntoView({ behavior: this.lessMotion() ? 'auto' : 'smooth', block: 'center' }); try { r.focus({ preventScroll: true }); } catch (x) {} } }, 60); },
       wbYd: () => this.set({ wbOn: false, ydS: true, ydSeen: {}, ydHide: false }),
@@ -799,7 +807,7 @@ export class Component extends Base {
       roFoot: s.ro ? 'اضغط «تم» عندما تنتهي. الترتيب يُحفظ تلقائيًا.' : 'لتغيير ترتيب العادات اضغط «ترتيب» بالأعلى.',
       edColors, isDayV: view === 'day', isWeekV: view === 'week', toggleView: () => this.set({ view: view === 'week' ? 'day' : 'week', calOpen: false, wdOff: null, pxS: null, tdCmp: false }), vBtnBg: view === 'week' ? 'var(--acc)' : 'var(--sur)', vBtnFg: view === 'week' ? 'var(--acct)' : 'var(--ink)', vBtnBd: view === 'week' ? 'var(--acc)' : 'var(--bd)', calAria: 'اختر يومًا من التقويم',
       headSub, strip, ...tdV, ...(() => { const band = tab === 'today' && view !== 'week', cmp = band && !!s.tdCmp; return { hdrBg: band ? BR.bandBg : 'transparent', hdrBand: screen === 'app' && band ? BR.bandBg : 'var(--bg)', hdrBd: cmp ? 'var(--ckd)' : 'transparent', hdCompact: cmp, hdFull: !cmp,
-        cmpSub: tg.pray && PV.prNextLabel ? (PV.prNextLabel + (PV.prNextIn || '')) : dhSub,
+        cmpSub: day === 0 && tg.pray && PV.prNextLabel ? (PV.prNextLabel + (PV.prNextIn || '')) : dhSub,
         toTop: (e) => { const sc = e.currentTarget.closest('header').nextElementSibling; if (sc) sc.scrollTo({ top: 0, behavior: 'smooth' }); },
         tdScroll: (e) => { const y = e.currentTarget.scrollTop, c = !!this.state.tdCmp; if (!band) return; if (!c && y > 170) this.setState({ tdCmp: true }); else if (c && y < 90) this.setState({ tdCmp: false }); } }; })(), stripAria: 'أيام الأسبوع', dhTitle: gS(day), dhSub, dhAria: gS(day) + '، اختر يومًا من التقويم', dayHead: tab === 'today' && view !== 'week', plainHead: !(tab === 'today' && view !== 'week'),
       stHs, pgHs,
@@ -822,10 +830,10 @@ export class Component extends Base {
       goPacks: () => this.set({ onb: true, screen: 'app', tab: 'today', fdM: true }),
       title: titles[tab], openSettings: () => this.set({ settings: true }),
       isToday: tab === 'today', isProg: tab === 'prog', isHabits: tab === 'habits',
-      dayLocked: !canLog, dayLockTxt: 'للعرض فقط. التسجيل متاح لليوم وأمس', selHijri: this.hijri(selD - TD),
-      mdN: this.ar(nDone), mdMini: allDay ? '★' : nDone ? this.ar(nDone) : '', dayNum: !allDay && nDone > 0, dayZero: !allDay && !nDone, mdZ: day > 0 ? 'يوم قادم' : !actDay.length ? 'يوم راحة' : day < 0 ? 'بلا تسجيل' : 'ابدأ يومك', mdDeg: Math.round(pct * 3.6), mdCol: allDay ? 'var(--gold)' : 'var(--acc)', mdSub: allDay ? 'أتممت يومك' : !actDay.length ? 'بلا عادات' : !nDone ? nW(actDay.length) + (day === 0 ? ' اليوم' : '') : 'من ' + this.ar(actDay.length) + ' · باقي ' + this.ar(actDay.length - nDone), mdSubFg: allDay ? 'var(--gi)' : 'var(--mut)', mdSubW: allDay ? 700 : 400, mdSubMw: allDay ? '66px' : '80px',
+      ...awV, selHijri: this.hijri(selD - TD),
+      mdN: this.ar(nDone), mdMini: allDay ? '★' : nDone ? this.ar(nDone) : '', dayNum: !allDay && nDone > 0, dayZero: !allDay && !nDone, mdZ: !actDay.length ? 'يوم راحة' : 'ابدأ يومك', mdDeg: Math.round(pct * 3.6), mdCol: allDay ? 'var(--gold)' : 'var(--acc)', mdSub: allDay ? 'أتممت يومك' : !actDay.length ? 'بلا عادات' : !nDone ? nW(actDay.length) + (day === 0 ? ' اليوم' : '') : 'من ' + this.ar(actDay.length) + ' · باقي ' + this.ar(actDay.length - nDone), mdSubFg: allDay ? 'var(--gi)' : 'var(--mut)', mdSubW: allDay ? 700 : 400, mdSubMw: allDay ? '66px' : '80px',
       mdAria: allDay ? 'أتممت يومك، ' + this.ar(nDone) + ' من ' + this.ar(actDay.length) : this.ar(nDone) + ' من ' + this.ar(actDay.length) + ' أُنجزت، باقي ' + this.ar(actDay.length - nDone),
-      secTitle: day === 0 ? 'عاداتك اليوم' : 'عادات هذا اليوم', leftN: allDay ? 'كلها تمت' : !actDay.length ? '' : 'باقي ' + this.ar(actDay.length - nDone),
+      secTitle: day === 0 ? 'عاداتك اليوم' : 'عادات هذا اليوم', leftHere: canLog, leftAway: !canLog, leftN: allDay ? 'كلها تمت' : !actDay.length ? '' : 'باقي ' + this.ar(actDay.length - nDone),
       dayAll: allDay,
       ...(() => { const noPrev = mNew || prevPct == null, dlt = mAvg - prevPct, up = !noPrev && dlt > 0, left = ML - TD, pN = mN[(MO + 11) % 12];
         return { impBg: up ? 'var(--grb)' : 'var(--sur2)', impFg: up ? 'var(--grf)' : 'var(--ink)',

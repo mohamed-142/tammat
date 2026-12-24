@@ -60,3 +60,6 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none;-webkit-text-size
 body{background:#f6f5f1}
 .app,.app *{-webkit-tap-highlight-color:transparent}
 .app button,.app label{user-select:none;-webkit-user-select:none;touch-action:manipulation}
+/* the header of a day that can only be looked at */
+.app{--away:#e7e4dc;--dotN:#bdb8a9}.app.dark{--away:#2a2e2b;--dotN:#5c6562}@media (prefers-color-scheme: dark){.app.sys{--away:#2a2e2b;--dotN:#5c6562}}
+.awring:active{filter:brightness(.92)}
