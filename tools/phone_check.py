@@ -1,0 +1,63 @@
+#!/usr/bin/env python3
+"""Tries the built file on an Android phone or emulator, the way a person would. Usage: phone_check.py tammat.apk SCREENS_DIR
+Needs adb. Stops at the first step that does not work; screenshots are kept either way."""
+import os, re, subprocess, sys, time
+APK, OUT = sys.argv[1], sys.argv[2]
+APP = 'app.tammat.habits.test'
+os.makedirs(OUT, exist_ok=True)
+shots = 0
+
+def adb(*a, ok=True):
+    r = subprocess.run(['adb', *a], capture_output=True, text=True, timeout=120)
+    if ok and r.returncode: raise SystemExit('adb %s: %s' % (' '.join(a), r.stdout + r.stderr))
+    return r.stdout
+def sh(c, ok=True): return adb('shell', c, ok=ok)
+def shot(name):
+    global shots; shots += 1
+    with open('%s/%02d-%s.png' % (OUT, shots, name), 'wb') as f: f.write(subprocess.run(['adb', 'exec-out', 'screencap', '-p'], capture_output=True, timeout=60).stdout)
+def screen():
+    sh('uiautomator dump /sdcard/ui.xml', ok=False)
+    return sh('cat /sdcard/ui.xml', ok=False)
+def find(text, wait=20):
+    end = time.time() + wait
+    while True:
+        for n in re.findall(r'<node [^>]*>', screen()):
+            label = (re.search(r' text="([^"]*)"', n).group(1) + ' ' + re.search(r'content-desc="([^"]*)"', n).group(1))
+            if re.search(text, label):
+                x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]"', n).groups())
+                if x2 > x1 and y2 > y1: return (x1 + x2) // 2, (y1 + y2) // 2
+        if time.time() > end: shot('stuck'); print(screen()[:6000]); raise SystemExit('Not on the screen: ' + text)
+        time.sleep(1)
+def tap(text, wait=20):
+    x, y = find(text, wait); sh('input tap %d %d' % (x, y)); time.sleep(1); print('tapped', text, flush=True)
+def start(): sh('am start -W -n %s/app.tammat.habits.MainActivity' % APP)
+
+adb('install', '-r', APK)
+sh('logcat -c'); start(); time.sleep(1.2); shot('opening')
+tap("Get started|Let.s (start|go|begin)|لنبدأ", 40); shot('first-day')
+tap('Walk 20|مشي ٢٠'); tap('^\\s*Start your day|ابدأ يومك ب'); time.sleep(2); shot('ask')
+tap('Allow notifications|السماح بالتنبيهات'); time.sleep(1); shot('permission')
+tap('^\\s*(Allow|السماح)\\s*$'); time.sleep(1); shot('today')
+print(sh('dumpsys alarm | grep -A3 "app.tammat.habits" | head -12', ok=False))
+# jump to a minute before the habit's time and wait for its notification
+sh('su root settings put global auto_time 0', ok=False)
+day = sh('date +%m%d').strip(); year = sh('date +%Y').strip()
+print(sh('su root date %s1659%s.50' % (day, year), ok=False)); sh('input keyevent KEYCODE_HOME')
+for _ in range(40):
+    time.sleep(3)
+    if 'app.tammat.habits' in sh('dumpsys notification --noredact | grep "NotificationRecord"', ok=False): break
+else: print(sh('date'), sh('dumpsys alarm | grep -B2 -A8 tammat | head -60', ok=False)); raise SystemExit('No notification came')
+sh('cmd statusbar expand-notifications'); time.sleep(2); shot('notification')
+print(sh('dumpsys notification --noredact | grep -A40 "pkg=app.tammat" | grep -E "android.title|android.text|actions" | head', ok=False))
+tap('^\\s*(Done|DONE|تمّت)\\s*$'); time.sleep(1); sh('cmd statusbar collapse'); start(); time.sleep(5); shot('marked')
+find('Done today|أنجزتها اليوم|Day complete|أتممت يومك')
+sh('am force-stop ' + APP); start(); time.sleep(5); find('Done today|أنجزتها اليوم|Day complete|أتممت يومك'); shot('after-restart')
+for t in ['Progress|التقدّم', 'Habits|العادات']: tap('^\\s*(%s)\\s*$' % t); shot(t.split('|')[0].lower())
+tap('Settings|الإعدادات'); shot('settings'); tap('Backup and restore|النسخ الاحتياطي'); tap('Create backup now|إنشاء نسخة'); time.sleep(2); shot('backup')
+files = sh('ls /sdcard/Documents/Tammat', ok=False); print(files)
+if 'tammat-' not in files: raise SystemExit('The backup file is not in Documents/Tammat')
+sh('input keyevent KEYCODE_BACK'); sh('input keyevent KEYCODE_BACK'); time.sleep(1); shot('back')
+crash = sh('logcat -d -b crash', ok=False).strip(); print(crash[-3000:])
+errors = [l for l in sh('logcat -d', ok=False).split('\n') if 'Capacitor/Console' in l and ' E ' in l]; print('\n'.join(errors[:20]))
+if 'tammat' in crash or errors: raise SystemExit('The app reported errors')
+print('The phone check passed')

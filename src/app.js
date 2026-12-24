@@ -2,10 +2,12 @@
 // Ported from the approved mockups; "off" always means days from today (0 = today, -1 = yesterday).
 import { Base } from './base.js';
 import { PRAYER, prayerMinutes, cityMinutes } from './prayer.js';
-import { saveFile, openUrl } from './platform.js';
+import { askToNotify, openNotifySettings, openUrl, saveFile } from './platform.js';
 import { FEATURES, VERSION } from './config.js';
 
 const LANG = 'ar';
+// without the phone's permission no habit can keep its reminder on
+const noRemind = (habits) => habits.map((h) => (h.remind ? Object.assign({}, h, { remind: false }) : h));
 
 export class Component extends Base {
   packsData() {
@@ -559,7 +561,7 @@ export class Component extends Base {
     const darkNow = theme === 'dark' || (theme === 'sys' && sysDark);
     const discardEditor = () => { const snap = s.edSnap || habits, cur = habits, isNew = !snap.some((h) => h.id === s.edit); this.set({ edTgRaw: null, edTgBad: false }); this.set({ habits: snap, edit: null, edSnap: null, linkOpen: false, dnOpen: false, confirmDel: false, tp: null });
         if (cur !== snap) this.toast(isNew ? 'لم تُضف العادة' : 'لم تُحفظ التغييرات', 'remove', () => this.set({ habits: cur })); };
-    const sw = { rm: this.swipe(() => this.set({ rmS: null })), np: this.swipe(() => this.set({ npSh: false, npId: null, npAsk: false, npDen: true, habits: habits.map((h) => h.id === (s.npId || s.edit) ? Object.assign({}, h, { remind: false }) : h) })), ws: this.swipe(() => this.set({ wsO: false })), pv: this.swipe(() => this.set({ pvO: false })), ed: this.swipe(discardEditor), lib: this.swipe(() => this.set({ lib: false, libPk: null, libQ: '' })), lt: this.swipe(() => this.set({ letter: false })), bd: this.swipe(() => this.set({ fin: 0 })), tp: this.swipe(() => this.set({ tp: null })), cal: this.swipe(() => this.set({ calOpen: false })), wd: this.swipe(() => this.set({ wdOff: null, pxS: null })), px: this.swipe(() => this.set({ pxS: null, pxSeen: true })), cn: this.swipe(() => this.set({ cnS: null })), yd: this.swipe(() => this.set({ ydS: false, ydSeen: {} })) };
+    const sw = { rm: this.swipe(() => this.set({ rmS: null })), np: this.swipe(() => this.set({ npSh: false, npId: null, npAsk: false, npDen: true, habits: noRemind(habits) })), ws: this.swipe(() => this.set({ wsO: false })), pv: this.swipe(() => this.set({ pvO: false })), ed: this.swipe(discardEditor), lib: this.swipe(() => this.set({ lib: false, libPk: null, libQ: '' })), lt: this.swipe(() => this.set({ letter: false })), bd: this.swipe(() => this.set({ fin: 0 })), tp: this.swipe(() => this.set({ tp: null })), cal: this.swipe(() => this.set({ calOpen: false })), wd: this.swipe(() => this.set({ wdOff: null, pxS: null })), px: this.swipe(() => this.set({ pxS: null, pxSeen: true })), cn: this.swipe(() => this.set({ cnS: null })), yd: this.swipe(() => this.set({ ydS: false, ydSeen: {} })) };
     const HC = [['1', 'أخضر'], ['2', 'أزرق'], ['3', 'بنفسجي'], ['4', 'برتقالي'], ['5', 'وردي'], ['6', 'زيتوني']];
     const hcol = (h) => h.color || (isPrayA(h.a) && tg.pray ? '1' : '2');
     const edColors = ed ? HC.map(([k, l]) => { const on = hcol(ed) === k; return { l, on, c: 'var(--hc' + k + 'f)', ring: on ? '0 0 0 2px var(--bg), 0 0 0 4px var(--hc' + k + 'f)' : 'none', pick: () => updEd({ color: k }) }; }) : [];
@@ -642,6 +644,7 @@ export class Component extends Base {
     const stkT = (n) => n === 2 ? 'يومان متتاليان' : n <= 10 ? this.ar(n) + ' أيام متتالية' : this.ar(n) + ' يومًا متتاليًا';
     const streakOf = (h) => { let n = 0, sh = false, pOff = null; for (let off = isDone(0, h) ? 0 : -1; off >= this.sn(h); off--) { if (!sched(off, h)) continue;
         if (isDone(off, h)) n++; else if (protOf(off, h)) { sh = true; if (pOff == null) pOff = off; } else if (off === -1) continue; else break; } return { n, sh, pOff }; };
+    this.streakOf = streakOf;
     // today: streak line under each habit (today only)
     todayList.forEach((r, i) => { const h = todayHs[i]; r.stkOn = false; r.stk = ''; r.stkSh = false; r.openSh = () => {}; if (!h || day !== 0) return;
       const st = streakOf(h); r.stkN = st.n;
@@ -900,8 +903,10 @@ export class Component extends Base {
         return { finOpen: true, finAsk: 'أنهيت «' + h.name + '»؟', finNo: () => this.set({ finS: null }),
           finYes: () => { this.set({ finS: null, hbOpen: null, edit: null, edTgRaw: null, edTgBad: false, linkOpen: false, dnOpen: false, habits: habits.map((x) => x.id === h.id ? Object.assign({}, x, { forever: true, foreverOn: this.iso(0) }) : x) });
             this.toast('أنهيت: ' + h.name, 'done', () => this.set({ habits })); } }; })(),
-      npShYes: () => { this.set({ npSh: false, npId: null, npAsk: false, npDen: false }); this.toast('سمحت بالتنبيهات', 'ok'); },
-      npShNo: () => { this.set({ npSh: false, npId: null, npAsk: false, npDen: true, habits: habits.map((h) => h.id === (s.npId || s.edit) ? Object.assign({}, h, { remind: false }) : h) }); },
+      npShYes: () => { this.set({ npSh: false, npId: null, npAsk: false }); askToNotify().then((ok) => { if (ok) { this.set({ npDen: false }); return this.toast('سمحت بالتنبيهات', 'ok'); }
+        this.set({ npDen: true, habits: noRemind(this.state.habits) }); this.toast('اسمح بالتنبيهات من إعدادات الهاتف أولًا', 'remove'); }); },
+      npAllow: openNotifySettings,
+      npShNo: () => { this.set({ npSh: false, npId: null, npAsk: false, npDen: true, habits: noRemind(habits) }); },
       edRemNeedsTime: !!(ed && ed.remind && tg.notif && curMode === 'none'), edRtmT: this.ftT(ed && ed.rtm || '20:00'), edRtmP: this.ftP(ed && ed.rtm || '20:00'),
       openTpRem: () => this.openTp('rtm', ed.rtm || '20:00', 'وقت الإشعار'),
       edRemIcBg: ed && ed.remind && tg.notif ? 'var(--soft)' : 'var(--sur2)', edRemIcFg: ed && ed.remind && tg.notif ? 'var(--acc)' : 'var(--mut)',

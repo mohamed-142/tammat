@@ -1,6 +1,6 @@
 // Everything that touches the phone. In a browser each part falls back to something close.
 import { App as NativeApp } from '@capacitor/app';
-import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
+import { Capacitor, SystemBars, SystemBarsStyle, registerPlugin } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 
 export const isNative = Capacitor.isNativePlatform();
@@ -61,3 +61,12 @@ export function setBars(darkIcons) {
   bars = darkIcons;
   SystemBars.setStyle({ style: darkIcons ? SystemBarsStyle.Light : SystemBarsStyle.Dark }).catch(() => {});
 }
+
+// ---- notifications (android/.../RemindersPlugin.java)
+const Reminders = isNative ? registerPlugin('Reminders') : null;
+export const notifyAllowed = async () => (Reminders ? (await Reminders.check()).granted : true);
+export const askToNotify = async () => (Reminders ? (await Reminders.ask()).granted : true);
+export const openNotifySettings = () => { if (Reminders) Reminders.openSettings(); };
+export const setReminders = async (items, done, texts) => { if (Reminders) await Reminders.set({ items, done, texts }); };
+export const takeMarks = async () => (Reminders ? (await Reminders.takeMarks()).keys : []);
+export const onMarked = (f) => { if (Reminders) Reminders.addListener('marked', f); };

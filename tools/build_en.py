@@ -155,6 +155,7 @@ P("cnAllTxt: 'أكملت الكل', cnAllAria: ch ? 'أكملت الكل، ' + t
 
 # ---------- phrase dictionary (whole segments) ----------
 D = {
+'اسمح بالتنبيهات من إعدادات الهاتف أولًا':'Allow notifications in your phone’s settings first',
 # app / onboarding
 'عاداتي: التطبيق':'My Habits: app','عاداتي · ٢٠٢٦':'My Habits · 2026','عامك ٢٠٢٦ في عاداتي':'Your 2026 in My Habits','عاداتي':'My Habits',
 'سجّل عاداتك كل يوم، وتابع تقدّمك يومًا بعد يوم.':'Log your habits every day and watch your progress grow, one day at a time.',
