@@ -1,0 +1,63 @@
+// Everything that touches the phone. In a browser each part falls back to something close.
+import { App as NativeApp } from '@capacitor/app';
+import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
+import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
+
+export const isNative = Capacitor.isNativePlatform();
+
+// ---- storage: one small IndexedDB store of named records
+let db;
+const open = () => db || (db = new Promise((ok, no) => {
+  const r = indexedDB.open('tammat', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('kv');
+  r.onsuccess = () => ok(r.result);
+  r.onerror = () => no(r.error);
+}));
+export async function load(key) {
+  const d = await open();
+  return new Promise((ok, no) => { const r = d.transaction('kv').objectStore('kv').get(key); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+}
+export async function save(records) {
+  const d = await open();
+  return new Promise((ok, no) => { const t = d.transaction('kv', 'readwrite', { durability: 'strict' }), s = t.objectStore('kv'); Object.entries(records).forEach(([k, v]) => s.put(v, k)); t.oncomplete = () => ok(); t.onabort = t.onerror = () => no(t.error); });
+}
+
+// ---- files
+// Resolves to where the file went: 'documents' on the phone, 'download' in a browser.
+export async function saveFile(name, text, quiet) {
+  if (isNative) {
+    if (quiet && (await Filesystem.checkPermissions()).publicStorage !== 'granted') throw new Error('no permission yet');
+    await Filesystem.writeFile({ path: 'Tammat/' + name, data: text, directory: Directory.Documents, encoding: Encoding.UTF8, recursive: true });
+    if (quiet) await dropOldCopies();
+    return 'documents';
+  }
+  if (quiet) throw new Error('only on the phone');
+  const u = URL.createObjectURL(new Blob([text], { type: 'application/json' })), a = document.createElement('a');
+  a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 2000);
+  return 'download';
+}
+
+// The weekly copies are kept for the last ten weeks. Files the person saved are never touched.
+async function dropOldCopies() {
+  const { files } = await Filesystem.readdir({ path: 'Tammat', directory: Directory.Documents });
+  const old = files.map((f) => f.name).filter((n) => /^tammat-auto-\d{4}-\d\d-\d\d\.json$/.test(n)).sort().slice(0, -10);
+  for (const n of old) await Filesystem.deleteFile({ path: 'Tammat/' + n, directory: Directory.Documents });
+}
+
+// Opens a habit's link outside the app. Only web links are allowed.
+export function openUrl(link) {
+  let u;
+  try { u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(link) ? link : 'https://' + link); } catch (e) { return; }
+  if (u.protocol === 'https:' || u.protocol === 'http:') window.open(u.href, '_blank', 'noopener');
+}
+
+// ---- phone events
+export const onBackButton = (f) => { if (isNative) NativeApp.addListener('backButton', f); };
+export const leaveApp = () => { if (isNative) NativeApp.minimizeApp(); };
+let bars;
+export function setBars(darkIcons) {
+  if (!isNative || bars === darkIcons) return;
+  bars = darkIcons;
+  SystemBars.setStyle({ style: darkIcons ? SystemBarsStyle.Light : SystemBarsStyle.Dark }).catch(() => {});
+}

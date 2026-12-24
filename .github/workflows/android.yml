@@ -4,13 +4,59 @@ on:
   push:
     branches: [main, 'claude/**']
   workflow_dispatch:
+  # Keeps the test signing key in the cache, which GitHub empties after a week without use
+  schedule:
+    - cron: '17 3 */3 * *'
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
 
 jobs:
-  check:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - run: ls "$ANDROID_HOME/platforms" "$ANDROID_HOME/build-tools"
+      - uses: actions/checkout@v5
+
+      # A throwaway key for test builds only, made here on the first run. It never signs the Google Play app.
+      - uses: actions/cache@v5
+        with:
+          path: ~/tammat-test-key
+          key: tammat-test-key-1
+      - name: Test signing key
+        run: |
+          D=~/tammat-test-key; mkdir -p $D
+          if [ ! -f $D/test.p12 ]; then
+            openssl rand -hex 24 > $D/password
+            keytool -genkeypair -keystore $D/test.p12 -storetype PKCS12 -storepass "$(cat $D/password)" -alias tammat -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Tammat test build"
+          fi
+          echo "::add-mask::$(cat $D/password)"
+          echo "TAMMAT_KEYSTORE=$D/test.p12" >> $GITHUB_ENV
+          echo "TAMMAT_KEYSTORE_PASSWORD=$(cat $D/password)" >> $GITHUB_ENV
+          keytool -list -keystore $D/test.p12 -storepass "$(cat $D/password)" | grep -i sha
+
+      - uses: actions/setup-node@v5
+        if: github.event_name != 'schedule'
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v5
+        if: github.event_name != 'schedule'
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - name: Test and build
+        if: github.event_name != 'schedule'
+        run: |
+          npm ci
+          npm test
+          npm run sync
+          cd android && ./gradlew --no-daemon assemblePreview
+          cp app/build/outputs/apk/preview/app-preview.apk "$RUNNER_TEMP/tammat.apk"
+          $ANDROID_HOME/build-tools/36.0.0/aapt2 dump badging "$RUNNER_TEMP/tammat.apk" | grep -E "^package|uses-permission|application-label:|targetSdk"
+          ls -l "$RUNNER_TEMP/tammat.apk"
+
+      - name: Publish the file
+        if: github.event_name != 'schedule'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          V=$(node -p "require('./package.json').version")
+          gh release create "test-$V-$GITHUB_RUN_NUMBER" "$RUNNER_TEMP/tammat.apk" --prerelease --target "$GITHUB_SHA" --title "Tammat $V, test build $GITHUB_RUN_NUMBER" --notes "Test build for trying the app on an Android phone."

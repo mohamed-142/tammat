@@ -1,0 +1,10 @@
+{
+  "appId": "app.tammat.habits",
+  "appName": "تمّت",
+  "webDir": "www",
+  "backgroundColor": "#0f766e",
+  "android": { "allowMixedContent": false, "webContentsDebuggingEnabled": false },
+  "plugins": {
+    "SystemBars": { "insetsHandling": "css" }
+  }
+}
