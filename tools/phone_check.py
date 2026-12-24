@@ -48,7 +48,9 @@ def opened():
         ui = screen()
         if re.search('A little that lasts|قليلٌ يدوم', ui) is None and re.search('Progress|التقدّم', ui): time.sleep(1); return
         time.sleep(1)
-    shot('stuck'); raise SystemExit('The app did not finish opening')
+    shot('stuck'); print('app process: [%s]' % sh('pidof ' + APP, ok=False).strip()); print(sh('logcat -d -b crash -t 200', ok=False)[-8000:])
+    print(sh('logcat -d -t 6000 | grep -iE "tammat|chromium|capacitor|WebView|lowmemory|ActivityManager: (Kill|Process|Start)|ActivityTaskManager: (START|Force)" | tail -80', ok=False))
+    raise SystemExit('The app did not finish opening')
 
 adb('install', '-r', APK)
 sh('logcat -c'); start(); time.sleep(1.2); shot('opening')
