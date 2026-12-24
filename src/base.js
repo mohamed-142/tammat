@@ -17,7 +17,7 @@ export function isoToNum(s) {
 }
 
 // What is written to the phone. Everything else in the state is only about the screen that is open.
-export const SAVED = ['onb', 'habits', 'done', 'cnt', 'grown', 'dayOrd', 'tg', 'mt', 'et', 'theme', 'acc', 'fsz', 'wkStart', 'lang', 'auto', 'pvM', 'pvY', 'pxSeen', 'fdM', 'dgClosed',
+export const SAVED = ['onb', 'habits', 'done', 'cnt', 'grown', 'leafSeen', 'dayOrd', 'tg', 'mt', 'et', 'theme', 'acc', 'fsz', 'wkStart', 'lang', 'auto', 'pvM', 'pvY', 'pxSeen', 'fdM', 'dgClosed',
   'prCityId', 'prMethod', 'prAsr', 'prAdj', 'prSrc', 'prLocSet', 'lastOpen', 'ltSeen', 'npAsk', 'npDen', 'prAt', 'prTravel', 'prTrSkip', 'appLock'];
 export const SETTINGS = ['tg', 'mt', 'et', 'theme', 'acc', 'fsz', 'wkStart', 'auto', 'prCityId', 'prMethod', 'prAsr', 'prAdj', 'prSrc', 'prLocSet'];
 

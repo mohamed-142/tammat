@@ -193,10 +193,13 @@ export class Component extends Base {
     const age = n ? this.L(name + ' عمرها ' + this.dwN(n), name + ' is ' + this.dwN(n) + ' old') : this.L('نبتتك تبدأ مع أول عادة تسجّلها', 'Your plant starts with the first habit you log'), mark = now ? 'new' : 'bud';
     return { one: 1, two: 2, trN: n, trMark: mark, trAge: age, trNext: next, trAria: age + '. ' + next, trTag: !now ? '' : n > FULL ? this.L('تفتّحت زهرة اليوم', 'Today’s flower is open') : this.L('نبتت ورقة اليوم', 'Today’s leaf has grown'),
       trNow: this.L(name + ' عمرها الآن ' + this.dwN(n), name + ' is now ' + this.dwN(n) + ' old'), trGrew: this.L(name + ' كبرت يومًا. ', name + ' grew one more day. '), trCalm: this.L('لو غبت لا تذبل، تنتظرك فقط', 'If you’re away it won’t wilt. It just waits for you'),
+      budT: n >= FULL ? this.L('زهرة جديدة تنتظر أول عادة اليوم', 'A new flower awaits today’s first habit') : this.L('برعم جديد ينتظر أول عادة اليوم', 'A new bud awaits today’s first habit'),
       trWait: this.L(name + ' ما زالت هنا. ابدأ من اليوم بعادة واحدة.', name + ' is still here. Start today with one habit.'),
       trTexts: { mark, rtl: this.prLang() === 'ar', num: (x) => this.ar(x), day: (x) => this.L('اليوم ', 'Day ') + this.ar(x), play: this.L('شاهدها تكبر من أول يوم', 'Watch it grow from day one'), stop: this.L('إيقاف', 'Pause'),
         leaves: this.L('ورقة · كل يوم', 'leaves · daily'), twigs: this.L('غصن · كل أسبوع', 'twigs · weekly'), flowers: n > FULL ? this.L('زهرة', 'flowers') : this.L('زهرة · كل ٣٠ يومًا', 'flowers · 30 days') } };
   }
+  // once the new leaf has been looked at, the dot on Progress goes
+  leafSeen() { const today = this.iso(0); return this.treeDays().has(today) ? { leafSeen: today } : {}; }
   // the first habit of the day: a small card shows the new leaf, after the check's own moment and never over a message
   leafSoon(day) {
     const today = this.iso(0), first = Object.keys(this.state.done || {}).filter((k) => this.state.done[k] && k.startsWith(today)).length === 1;
@@ -396,6 +399,8 @@ export class Component extends Base {
     const nDone = todayList.filter((x) => x.done).length;
     const pct = actDay.length ? Math.round(nDone / actDay.length * 100) : 0;
     const allDay = actDay.length > 0 && nDone === actDay.length;
+    // until the first habit of the day the ring holds the tree with today's bud
+    const bud = day === 0 && actDay.length > 0 && !nDone && !s.wbOn && !this.treeDays().has(this.iso(0));
     // progress: this month and this year, all counted from the real record
     const T0 = this.dt(0), YR = T0.getFullYear(), MO = T0.getMonth(), TD = T0.getDate(), ML = new Date(YR, MO + 1, 0, 12).getDate(), mS0 = 1 - TD;
     const mN = this.months(), dt = (off) => this.dt(off);
@@ -615,8 +620,8 @@ export class Component extends Base {
     });
 
     const tabsD = [['today', 'اليوم'], ['prog', 'التقدّم'], ['habits', 'العادات']];
-    const tabs = tabsD.map(([k, l], i) => ({ label: l, cur: tab === k ? 'page' : 'false', i1: i === 0, i2: i === 1, i3: i === 2,
-      fg: tab === k ? 'var(--acc)' : 'var(--mut)', fw: tab === k ? 600 : 400, go: () => this.set({ tab: k, selDay: null, hbOpen: null, ro: false, roDay: null, roMenu: false, tdCmp: false }) }));
+    const tabs = tabsD.map(([k, l], i) => ({ label: l, cur: tab === k ? 'page' : 'false', i1: i === 0, i2: i === 1, i3: i === 2, dot: k !== tab && i === 1 && s.leafSeen !== this.iso(0) && this.treeDays().has(this.iso(0)),
+      fg: tab === k ? 'var(--acc)' : 'var(--mut)', fw: tab === k ? 600 : 400, go: () => this.set({ ...(k === 'prog' ? this.leafSeen() : {}), tab: k, selDay: null, hbOpen: null, ro: false, roDay: null, roMenu: false, tdCmp: false }) }));
     const titles = { today: s.view === 'week' ? (!s.wk ? 'هذا الأسبوع' : s.wk === -1 ? 'الأسبوع الماضي' : s.wk === 1 ? 'الأسبوع القادم' : 'الأسبوع') : 'اليوم', prog: 'التقدّم', habits: 'العادات' };
     const isMonth = (s.seg || 'm') === 'm';
     let sysDark = false;
@@ -651,7 +656,7 @@ export class Component extends Base {
       if (s.letter) for (let o = m0; o <= mE; o++) { if (logged(o)) mX++; active.forEach((h) => { if (isDone(o, h)) mCnt[h.id] = (mCnt[h.id] || 0) + 1; }); }
       const mY = mE - m0 + 1, best = active.slice().sort((a, b) => (mCnt[b.id] || 0) - (mCnt[a.id] || 0))[0];
       const f0 = this.dt(firstLog == null ? 0 : firstLog), mIdx = (L0.y - f0.getFullYear()) * 12 + L0.m - f0.getMonth() + 1, ltOrd = ORD[mIdx + 1] || '';
-      return { ...T, trShow: !!s.trO, trOpen: () => this.set({ trO: true, lf: false }), lfShow: !!s.lf && tab === 'today' && screen === 'app',
+      return { ...T, trShow: !!s.trO, trOpen: () => this.set({ trO: true, lf: false, ...this.leafSeen() }), lfShow: !!s.lf && tab === 'today' && screen === 'app',
         ntShow: night, ntTxt: T.trGrew + (tmr ? 'نلتقي غدًا مع ' + tmr.name + '.' : 'نلتقي غدًا.'), bandBg: !canLog ? 'var(--away)' : allDay && !night ? 'var(--gs)' : 'var(--soft)',
         ltOpen: !!s.letter, ltClose: () => this.set({ letter: false }), ltTitle: mFirst ? 'شهرك الأول معنا' : this.L('شهر ' + mN[L0.m] + ' معنا', 'Your ' + mN[L0.m]),
         ltBody: 'سجّلت ' + this.dwA(mX) + ' من ' + this.ar(mY) + (best && mCnt[best.id] ? '، وأكثر عادة حافظت عليها «' + best.name + '».' : '.'), ltBtn: ltOrd ? 'أكمل الشهر ' + ltOrd : 'أكمل شهرك القادم' };
@@ -863,7 +868,7 @@ export class Component extends Base {
       title: titles[tab], openSettings: () => this.set({ settings: true }),
       isToday: tab === 'today', isProg: tab === 'prog', isHabits: tab === 'habits',
       ...awV, selHijri: this.hijri(selD - TD),
-      mdN: this.ar(nDone), mdMini: allDay ? '★' : nDone ? this.ar(nDone) : '', dayNum: !allDay && nDone > 0, dayZero: !allDay && !nDone, mdZ: !actDay.length ? 'يوم راحة' : 'ابدأ يومك', mdDeg: Math.round(pct * 3.6), mdCol: allDay ? 'var(--gold)' : 'var(--acc)', mdSub: allDay ? 'أتممت يومك' : !actDay.length ? 'بلا عادات' : !nDone ? nW(actDay.length) + (day === 0 ? ' اليوم' : '') : 'من ' + this.ar(actDay.length) + ' · باقي ' + this.ar(actDay.length - nDone), mdSubFg: allDay ? 'var(--gi)' : 'var(--mut)', mdSubW: allDay ? 700 : 400, mdSubMw: allDay ? '66px' : '80px',
+      mdN: this.ar(nDone), mdMini: allDay ? '★' : nDone ? this.ar(nDone) : '', dayNum: !allDay && nDone > 0, dayBud: bud, noBud: !bud, dayZero: !allDay && !nDone && !bud, mdZ: !actDay.length ? 'يوم راحة' : 'ابدأ يومك', mdDeg: Math.round(pct * 3.6), mdCol: allDay ? 'var(--gold)' : 'var(--acc)', mdSub: allDay ? 'أتممت يومك' : !actDay.length ? 'بلا عادات' : !nDone ? nW(actDay.length) + (day === 0 ? ' اليوم' : '') : 'من ' + this.ar(actDay.length) + ' · باقي ' + this.ar(actDay.length - nDone), mdSubFg: allDay ? 'var(--gi)' : 'var(--mut)', mdSubW: allDay ? 700 : 400, mdSubMw: allDay ? '66px' : '80px',
       mdAria: allDay ? 'أتممت يومك، ' + this.ar(nDone) + ' من ' + this.ar(actDay.length) : this.ar(nDone) + ' من ' + this.ar(actDay.length) + ' أُنجزت، باقي ' + this.ar(actDay.length - nDone),
       secTitle: day === 0 ? 'عاداتك اليوم' : 'عادات هذا اليوم', leftHere: canLog, leftAway: !canLog, leftN: allDay ? 'كلها تمت' : !actDay.length ? '' : 'باقي ' + this.ar(actDay.length - nDone),
       dayAll: allDay,
