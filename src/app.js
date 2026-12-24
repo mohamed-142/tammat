@@ -12,16 +12,17 @@ const LANG = 'ar';
 const noRemind = (habits) => habits.map((h) => (h.remind ? Object.assign({}, h, { remind: false }) : h));
 
 export class Component extends Base {
+  // fd: the habit's place in the short list of the first day; fdo: what differs there; fds: its line there
   packsData() {
     const F = [0, 0, 0, 0, 0, 0, 1];
     return [
       { id: 'fard', w: true, ic: 'mosque', name: 'الصلاة', sum: 'الفرائض، السنن الرواتب، الضحى، الوتر', desc: 'مرتبة من الأسهل للأصعب. اختر ما يناسبك.', note: '', items: [
-        { n: 'الصلوات الخمس في وقتها', a: 'none', k: 'count', tg: 5, lv: 'b' }, { n: 'السنن الرواتب', a: 'none', k: 'count', tg: 12, st: 2, s: '١٢ ركعة مع الصلوات', lv: 'b', nd: true }, { n: 'صلاة الضحى', a: 'dhuhr', off: -60, lv: 'm', nd: true }, { n: 'الوتر', a: 'isha', off: 30, lv: 'm', nd: true } ] },
+        { n: 'الصلوات الخمس في وقتها', a: 'none', k: 'count', tg: 5, lv: 'b' }, { n: 'السنن الرواتب', fd: 3, fds: 'مع الصلوات', a: 'none', k: 'count', tg: 12, st: 2, s: '١٢ ركعة مع الصلوات', lv: 'b', nd: true }, { n: 'صلاة الضحى', fd: 2, a: 'dhuhr', off: -60, lv: 'm', nd: true }, { n: 'صلاة الوتر', fd: 5, a: 'isha', off: 30, lv: 'm', nd: true } ] },
       { id: 'adhkar', w: true, ic: 'beads', name: 'الأذكار', sum: 'الصباح، المساء، الاستغفار، النوم، الصلاة على النبي ﷺ', desc: 'مرتبة من الأسهل للأصعب. اختر ما يناسبك.', note: '', items: [
-        { n: 'أذكار الصباح', a: 'fajr', off: 20, lv: 'b' }, { n: 'أذكار المساء', a: 'asr', off: 10, lv: 'b' }, { n: 'أذكار النوم', a: 'none', lv: 'm' },
-        { n: 'الاستغفار', a: 'none', k: 'count', tg: 100, cw: true, s: 'عدد تختاره أنت', lv: 'b' }, { n: 'الصلاة على النبي ﷺ', a: 'none', k: 'count', tg: 1000, cw: true, s: 'عدد تختاره أنت', lv: 'm' }, { n: 'الإكثار من الصلاة على النبي ﷺ', a: 'none', days: F, lv: 'm', nd: true, s: 'يوم الجمعة' } ] },
+        { n: 'أذكار الصباح', fd: 1, a: 'fajr', off: 20, lv: 'b' }, { n: 'أذكار المساء', fd: 4, a: 'asr', off: 10, lv: 'b' }, { n: 'أذكار النوم', a: 'none', lv: 'm' },
+        { n: 'الاستغفار', fd: 7, a: 'none', k: 'count', tg: 100, cw: true, s: 'عدد تختاره أنت', lv: 'b' }, { n: 'الصلاة على النبي ﷺ', fd: 8, fdo: { tg: 100 }, a: 'none', k: 'count', tg: 1000, cw: true, s: 'عدد تختاره أنت', lv: 'm' }, { n: 'الإكثار من الصلاة على النبي ﷺ', a: 'none', days: F, lv: 'm', nd: true, s: 'يوم الجمعة' } ] },
       { id: 'quran', w: true, ic: 'book', name: 'القرآن', sum: 'سورة الملك، سورة الكهف يوم الجمعة، الورد اليومي', desc: 'مرتبة من الأسهل للأصعب. اختر ما يناسبك.', note: '', items: [
-        { n: 'ورد القرآن، صفحتان', a: 'isha', off: 20, lv: 'm' }, { n: 'سورة الملك قبل النوم', a: 'none', lv: 'b' }, { n: 'حفظ آية جديدة', a: 'none', lv: 'a' }, { n: 'سورة الكهف', a: 'none', days: F, lv: 'b', nd: true, s: 'يوم الجمعة' } ] },
+        { n: 'صفحتان من القرآن الكريم', fd: 6, fdo: { a: 'none', off: 0 }, a: 'isha', off: 20, lv: 'm' }, { n: 'سورة الملك قبل النوم', a: 'none', lv: 'b' }, { n: 'حفظ آية جديدة', a: 'none', lv: 'a' }, { n: 'سورة الكهف', a: 'none', days: F, lv: 'b', nd: true, s: 'يوم الجمعة' } ] },
       { id: 'birr', w: true, ic: 'heart', name: 'البر والصدقة', sum: 'بر الوالدين، صلة الرحم، صدقة الجمعة', desc: 'عادات أسبوعية، وليست يومية. اختر اليوم الذي يناسبك.', note: '', items: [
         { n: 'بر الوالدين', a: 'none', wk: true, s: 'زيارة أو مكالمة', lv: 'b' }, { n: 'صلة الرحم', a: 'none', wk: true, s: 'تواصل مع قريب', lv: 'b' }, { n: 'صدقة الجمعة', a: 'none', days: F, s: 'ولو بالقليل', lv: 'b' } ] },
       { id: 'fast', w: true, ic: 'moon', name: 'الصيام', sum: 'الأيام البيض، الاثنين والخميس، عشر ذي الحجة', desc: 'تظهر كل عادة في أيامها فقط. مرتبة من الأسهل للأصعب.', tip: 'ابدأ بيوم واحد في الأسبوع، وزِد عندما تتعوّد.', note: '', items: [
@@ -191,7 +192,7 @@ export class Component extends Base {
       : flower <= twig || flower <= 6 ? this.L(inDays(flower) + ' تتفتّح زهرة جديدة.', 'A new flower opens ' + inDays(flower) + '.')
       : this.L(inDays(twig) + ' يكتمل غصن جديد.', 'A new twig is complete ' + inDays(twig) + '.');
     const age = n ? this.L(name + ' عمرها ' + this.dwN(n), name + ' is ' + this.dwN(n) + ' old') : this.L('نبتتك تبدأ مع أول عادة تسجّلها', 'Your plant starts with the first habit you log'), mark = now ? 'new' : 'bud';
-    return { one: 1, two: 2, trN: n, trMark: mark, trAge: age, trNext: next, trAria: age + '. ' + next, trTag: !now ? '' : n > FULL ? this.L('تفتّحت زهرة اليوم', 'Today’s flower is open') : this.L('نبتت ورقة اليوم', 'Today’s leaf has grown'),
+    return { one: 1, two: 2, full: FULL, trN: n, trMark: mark, trAge: age, trNext: next, trAria: age + '. ' + next, trTag: !now ? '' : n > FULL ? this.L('تفتّحت زهرة اليوم', 'Today’s flower is open') : this.L('نبتت ورقة اليوم', 'Today’s leaf has grown'),
       trNow: this.L(name + ' عمرها الآن ' + this.dwN(n), name + ' is now ' + this.dwN(n) + ' old'), trGrew: this.L(name + ' كبرت يومًا. ', name + ' grew one more day. '), trCalm: this.L('لو غبت لا تذبل، تنتظرك فقط', 'If you’re away it won’t wilt. It just waits for you'),
       budT: n >= FULL ? this.L('زهرة جديدة تنتظر أول عادة اليوم', 'A new flower awaits today’s first habit') : this.L('برعم جديد ينتظر أول عادة اليوم', 'A new bud awaits today’s first habit'),
       trWait: this.L(name + ' ما زالت هنا. ابدأ من اليوم بعادة واحدة.', name + ' is still here. Start today with one habit.'),
@@ -629,7 +630,7 @@ export class Component extends Base {
     const darkNow = theme === 'dark' || (theme === 'sys' && sysDark);
     const discardEditor = () => { const snap = s.edSnap || habits, cur = habits, isNew = !snap.some((h) => h.id === s.edit); this.set({ edTgRaw: null, edTgBad: false }); this.set({ habits: snap, edit: null, edSnap: null, linkOpen: false, dnOpen: false, confirmDel: false, tp: null });
         if (cur !== snap) this.toast(isNew ? 'لم تُضف العادة' : 'لم تُحفظ التغييرات', 'remove', () => this.set({ habits: cur })); };
-    const sw = { rm: this.swipe(() => this.set({ rmS: null })), np: this.swipe(() => this.set({ npSh: false, npId: null, npAsk: false, npDen: true, habits: noRemind(habits) })), ws: this.swipe(() => this.set({ wsO: false })), pv: this.swipe(() => this.set({ pvO: false })), ed: this.swipe(discardEditor), lib: this.swipe(() => this.set({ lib: false, libPk: null, libQ: '' })), lt: this.swipe(() => this.set({ letter: false })), tr: this.swipe(() => this.set({ trO: false })), bd: this.swipe(() => this.set({ fin: 0 })), tp: this.swipe(() => this.set({ tp: null })), cal: this.swipe(() => this.set({ calOpen: false })), wd: this.swipe(() => this.set({ wdOff: null, pxS: null })), px: this.swipe(() => this.set({ pxS: null, pxSeen: true })), cn: this.swipe(() => this.set({ cnS: null })), yd: this.swipe(() => this.set({ ydS: false, ydSeen: {} })) };
+    const sw = { rm: this.swipe(() => this.set({ rmS: null })), np: this.swipe(() => this.set({ npSh: false, npId: null, npAsk: false, npDen: true, habits: noRemind(habits) })), ws: this.swipe(() => this.set({ wsO: false })), pv: this.swipe(() => this.set({ pvO: false })), ed: this.swipe(discardEditor), lib: this.swipe(() => this.set({ lib: false, libPk: null, libQ: '' })), fd: this.swipe(() => this.set({ fdO: false })), lt: this.swipe(() => this.set({ letter: false })), tr: this.swipe(() => this.set({ trO: false })), bd: this.swipe(() => this.set({ fin: 0 })), tp: this.swipe(() => this.set({ tp: null })), cal: this.swipe(() => this.set({ calOpen: false })), wd: this.swipe(() => this.set({ wdOff: null, pxS: null })), px: this.swipe(() => this.set({ pxS: null, pxSeen: true })), cn: this.swipe(() => this.set({ cnS: null })), yd: this.swipe(() => this.set({ ydS: false, ydSeen: {} })) };
     const HC = [['1', 'أخضر'], ['2', 'أزرق'], ['3', 'بنفسجي'], ['4', 'برتقالي'], ['5', 'وردي'], ['6', 'زيتوني']];
     const hcol = (h) => h.color || (isPrayA(h.a) && tg.pray ? '1' : '2');
     const edColors = ed ? HC.map(([k, l]) => { const on = hcol(ed) === k; return { l, on, c: 'var(--hc' + k + 'f)', ring: on ? '0 0 0 2px var(--bg), 0 0 0 4px var(--hc' + k + 'f)' : 'none', pick: () => updEd({ color: k }) }; }) : [];
@@ -813,17 +814,19 @@ export class Component extends Base {
       wbTxt: BR.trWait,
       wbStart: (e) => { const sc = e && e.currentTarget && e.currentTarget.closest('.sc'); this.set({ wbOn: false }); setTimeout(() => { const r = sc && [...sc.querySelectorAll('.hrow')].find((x) => x.offsetParent); if (r) { r.scrollIntoView({ behavior: this.lessMotion() ? 'auto' : 'smooth', block: 'center' }); try { r.focus({ preventScroll: true }); } catch (x) {} } }, 60); },
       wbYd: () => this.set({ wbOn: false, ydS: true, ydSeen: {}, ydHide: false }),
-      fdList: (() => { const row = (n, sub, i, on, tap, got) => ({ n, sub, on: on ? 'true' : 'false', tap, got, sep: i ? '1px solid var(--sur2)' : '0', bg: on ? 'var(--soft)' : 'transparent', cbg: on ? 'var(--acc)' : 'var(--soft)', cfg: on ? 'var(--acct)' : 'var(--acc)', oP: on ? 0 : 1, oC: on ? 1 : 0 });
-        const F = [{ n: 'أذكار الصباح', h: { a: tg.pray ? 'fajr' : 'none', off: 20, remind: !!tg.pray } }, { n: 'شرب ٨ أكواب ماء', h: { a: 'none', kind: 'count', target: 8, remind: false } }, { n: 'قراءة ١٠ صفحات', h: { a: 'none', remind: false } }, { n: 'مشي ٢٠ دقيقة', h: { a: 't', tm: '17:00', remind: true } }];
-        return F.map((f, i) => { const h = Object.assign({ id: 'fd' + i + '_' + Date.now(), name: f.n, kind: 'once', target: 0, since: this.iso(0), off: 0, tm: '20:00', days: [1, 1, 1, 1, 1, 1, 1], ramadan: false, forever: false }, f.h);
-          const got = habits.find((x) => !x.forever && (x.id.indexOf('fd' + i + '_') === 0 || x.name === f.n));
-          return row(f.n, this.whenTxt(got || h, tg.pray), i, got, () => this.set(got ? { habits: habits.filter((x) => x !== got) } : { fdM: true, habits: habits.concat([Object.assign({}, h, { id: 'fd' + i + '_' + Date.now() })]) }), got); })
-          .concat(null).reduce((l, r) => { if (r) { l.push(r); return l; } const used = l.map((x) => x.got); // habits added from the library or written by hand join the list, already chosen
-            return l.concat(habits.filter((x) => !x.forever && used.indexOf(x) < 0).map((x) => row(x.name, this.whenTxt(x, tg.pray), 1, x, () => { this.set({ habits: habits.filter((y) => y !== x) }); this.toast('أُزيلت: ' + x.name, 'remove', () => this.set({ habits })); }, x))); }, []); })(),
-      ...(() => { const n = habits.filter((h) => !h.forever).length, open = !n || !!s.fdM;
-        return { fdShow: open, fdHide: !open, fdNone: !n, fdAny: n > 0, fdGoT: 'ابدأ يومك ' + (n > 2 ? 'بـ' : 'ب') + nWa(n),
-          fdGo: () => this.set({ fdM: false, habits: habits.map((h) => h.since == null ? Object.assign({}, h, { since: this.iso(0) }) : h) }),
-          fdLib: () => this.set({ fdM: true, lib: true, libPk: null, libSel: {} }) }; })(),
+      // the first day: the goal and one button. The habits are picked in a sheet, as a draft (fdP) until its button adds them all at once.
+      ...(() => { const open = !habits.some((h) => !h.forever), P = s.fdP || {};
+        if (!open) return { fdShow: false, fdHide: true, fdSheet: false, fdGoal: false, fdList: [], fdBtn: '', fdOpen: () => {}, fdAdd: () => {}, fdNo: true, fdAddT: '', fdAbg: '', fdAfg: '' };
+        const L = []; allPk.forEach((p) => p.items.forEach((it, i) => { if (it.fd) L.push({ p, i, k: p.id + i, it: Object.assign({}, it, it.fdo) }); }));
+        L.sort((x, y) => x.it.fd - y.it.fd);
+        const pick = L.filter((x) => P[x.k]), n = pick.length;
+        const sub = (it) => it.fds || (it.a !== 'none' ? (it.off < 0 ? this.L('قبل ', 'Before ') : this.L('بعد ', 'After ')) + this.anchorName(it.a) : it.k === 'count' ? this.L(this.ar(it.tg) + ' مرة', it.tg + ' times') : 'أي وقت');
+        return { fdShow: true, fdHide: false, fdSheet: !!s.fdO, fdGoal: !this.treeDays().size, fdBtn: n ? this.L('أكمل اختيارك', 'Finish choosing') : this.L('اختر عاداتك الأولى', 'Choose your first habits'), fdOpen: () => this.set({ fdO: true }),
+          fdList: L.map((x, j) => { const on = !!P[x.k]; return { n: x.it.n, sub: sub(x.it), on, sep: j ? '1px solid var(--sur2)' : '0', bg: on ? 'var(--soft)' : 'transparent', boxBg: on ? 'var(--acc)' : 'transparent', boxBd: on ? 'var(--acc)' : 'var(--bd)', tap: () => this.set({ fdP: Object.assign({}, P, { [x.k]: !on }) }) }; }),
+          fdNo: !n, fdAbg: n ? 'var(--acc)' : 'var(--sur2)', fdAfg: n ? 'var(--acct)' : 'var(--mut)', fdAddT: n ? this.L('أضف ' + nWa(n) + ' وابدأ', 'Add ' + nWa(n) + ' and start') : this.L('اختر عادة واحدة على الأقل', 'Choose at least one habit'),
+          fdAdd: () => { if (!n) return; const at = Date.now(), add = pick.map((x) => this.pkHabit(x.p, x.it, x.i, x.k + 'x' + at)), pray = add.some((h) => h.a !== 'none') && !tg.pray;
+            this.set({ habits: habits.concat(add), fdP: {}, fdO: false, ...(pray ? { tg: Object.assign({}, tg, { pray: true }), ...(s.prLocSet ? {} : { prWhere: true }) } : {}) });
+            this.toast(this.L('أُضيفت ' + nW(n), 'Added ' + nWa(n)), 'ok', () => this.set({ habits, fdP: P })); } }; })(),
       todayPend: tPend, todayDone: tDone, hasPend: nPend > 0, hasDoneG: tDone.length > 0, dgOpen, dgRot: dgOpen ? 180 : 0, dgNTxt: this.ar(tDone.length), dgT: day === 0 ? 'أنجزتها اليوم' : day === -1 ? 'أنجزتها أمس' : 'أنجزتها', dgToggle: () => this.set({ dgClosed: dgOpen }),
       discardEditor, sw, wkHd: dlR.map((l) => ({ l })),
       roOn: !!s.ro, roOff: !s.ro, roLabel: s.ro ? 'تم' : 'ترتيب', roBg: s.ro ? 'var(--acc)' : 'var(--sur)', roFg: s.ro ? 'var(--acct)' : 'var(--ink)', roBd: s.ro ? '0' : '1px solid var(--bd)',
@@ -864,7 +867,7 @@ export class Component extends Base {
       accList: [['teal', 'تيل', '#0f766e'], ['berry', 'توتي', '#a83f63'], ['blue', 'أزرق بحري', '#1f6aa5'], ['char', 'فحمي', '#3a4450']].map(([k, l, c]) => { const on = (s.acc || 'teal') === k; return { l, on, c, ring: on ? '0 0 0 2px var(--sur), 0 0 0 4px ' + c : 'none', pick: () => this.set({ acc: k }) }; }),
       accName: ({ teal: 'تيل', berry: 'توتي', blue: 'أزرق بحري', char: 'فحمي' })[s.acc || 'teal'],
       isSplash: screen === 'splash' || !!s.locked, spSkip: () => { if (s.locked) return this.props.onLocked(); clearTimeout(this._spT); this._spT = null; this.set({ screen: s.onb ? 'app' : 'welcome' }); }, appNm: 'تمّت', nbDone: 'تمّت', isWelcome: screen === 'welcome', isApp: screen === 'app' && !s.locked,
-      goPacks: () => this.set({ onb: true, screen: 'app', tab: 'today', fdM: true }),
+      goPacks: () => this.set({ onb: true, screen: 'app', tab: 'today' }),
       title: titles[tab], openSettings: () => this.set({ settings: true }),
       isToday: tab === 'today', isProg: tab === 'prog', isHabits: tab === 'habits',
       ...awV, selHijri: this.hijri(selD - TD),
@@ -931,7 +934,7 @@ export class Component extends Base {
           libAddQ: () => { const id = 'n' + Date.now(); this.set({ lib: false, libPk: null, libQ: '', habits: habits.concat([{ id, name: raw, kind: 'once', target: 0, since: this.iso(0), a: 't', tm: '20:00', remind: true, days: [1, 1, 1, 1, 1, 1, 1], ramadan: false, forever: false }]), edit: id, edSnap: habits }); },
           libRes: res.map((r, j) => ({ n: r.it.n, sub: r.p.name, sep: j ? '1px solid var(--sur2)' : '0', aria: 'أضف ' + r.it.n,
             add: () => { const h = Object.assign(this.pkHabit(r.p, r.it, r.i, 'q' + Date.now()), { since: this.iso(0) }); const np = h.a !== 't' && h.a !== 'none' && !tg.pray; this.set({ habits: habits.concat([h]), libQ: '', ...(np ? { tg: Object.assign({}, tg, { pray: true }), ...(s.prLocSet ? {} : { prWhere: true }) } : {}) }); this.toast('أُضيفت: ' + r.it.n, 'ok', () => this.set({ habits })); } })) }; })(),
-      libNew: () => { const id = 'n' + Date.now(); this.set({ lib: false, libPk: null, habits: habits.concat([{ id, name: 'عادة جديدة', kind: 'once', target: 0, since: this.iso(0), a: 't', tm: '20:00', remind: true, days: [1, 1, 1, 1, 1, 1, 1], ramadan: false, forever: false }]), edit: id, edSnap: habits }); }, fdNew: () => { const id = 'n' + Date.now(); this.set({ fdM: true, lib: false, libPk: null, habits: habits.concat([{ id, name: 'عادة جديدة', kind: 'once', target: 0, since: this.iso(0), a: 't', tm: '20:00', remind: true, days: [1, 1, 1, 1, 1, 1, 1], ramadan: false, forever: false }]), edit: id, edSnap: habits }); }, closeLib: () => this.set({ lib: false, libPk: null }), showLib: !!s.lib, lib, ...libPkV,
+      libNew: () => { const id = 'n' + Date.now(); this.set({ lib: false, libPk: null, habits: habits.concat([{ id, name: 'عادة جديدة', kind: 'once', target: 0, since: this.iso(0), a: 't', tm: '20:00', remind: true, days: [1, 1, 1, 1, 1, 1, 1], ramadan: false, forever: false }]), edit: id, edSnap: habits }); }, closeLib: () => this.set({ lib: false, libPk: null }), showLib: !!s.lib, lib, ...libPkV,
       mtTxt: this.fmt(mt), etTxt: this.fmt(et), mtT: this.ftT(mt), mtP: this.ftP(mt), etT: this.ftT(et), etP: this.ftP(et), openMt: () => this.openTp('mt', mt, 'تذكير الصباح'), openEt: () => this.openTp('et', et, 'تذكير آخر اليوم'),
       tpOpen: !!tp, tpTitle: tp ? tp.title : '', tpPreview: tp ? this.ar(tp.h) + ':' + (tp.m < 10 ? '٠' : '') + this.ar(tp.m) : '',
       tpAp: tp ? [[false, 'ص'], [true, 'م']].map(([v, l]) => ({ l, on: tp.pm === v, bg: tp.pm === v ? 'var(--acc)' : 'transparent', fg: tp.pm === v ? 'var(--acct)' : 'var(--ink)', pick: () => this.set({ tp: Object.assign({}, tp, { pm: v }) }) })) : [],
@@ -996,7 +999,7 @@ export class Component extends Base {
       backups: (s.bks || []).map((b, i) => { const d = new Date(b.at), now = new Date(), same = d.toDateString() === now.toDateString(), WDn = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'], MNn = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
         const hh = d.getHours(), tm = this.ar(hh % 12 || 12) + ':' + (d.getMinutes() < 10 ? this.ar(0) : '') + this.ar(d.getMinutes()) + (hh < 12 ? ' ص' : ' م');
         return { t: same ? 'اليوم ' + tm : WDn[d.getDay()] + ' ' + this.ar(d.getDate()) + ' ' + MNn[d.getMonth()] + ' · ' + tm, sub: (b.auto ? 'نسخة تلقائية' : 'نسخة يدوية') + ' · ' + nW(b.data.habits.length) + ' · ' + this.ar(Math.max(0.1, b.size / 1024).toFixed(1)) + ' ك.ب', sep: i ? '1px solid var(--bd)' : '0',
-          restore: () => { if (!habits.some((h) => !h.forever)) { this.set({ fdM: false, habits: b.data.habits, done: b.data.done, cnt: b.data.cnt, dayOrd: b.data.dayOrd, grown: b.data.grown || {} }); return this.toast('تمت الاستعادة: ' + nW(b.data.habits.length), 'ok', () => this.set({ habits, done, cnt, grown: s.grown })); }
+          restore: () => { if (!habits.some((h) => !h.forever)) { this.set({ habits: b.data.habits, done: b.data.done, cnt: b.data.cnt, dayOrd: b.data.dayOrd, grown: b.data.grown || {} }); return this.toast('تمت الاستعادة: ' + nW(b.data.habits.length), 'ok', () => this.set({ habits, done, cnt, grown: s.grown })); }
             this.set({ imp: { name: (same ? 'اليوم ' + tm : WDn[d.getDay()] + ' ' + this.ar(d.getDate()) + ' ' + MNn[d.getMonth()]), ok: true, n: b.data.habits.length, data: b.data } }); } }; }),
       bkNone: !(s.bks || []).length,
       doExport: () => { const d = new Date(), pad = (x) => (x < 10 ? '0' : '') + x, fn = 'tammat-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.json';
@@ -1006,7 +1009,7 @@ export class Component extends Base {
       onImport: (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
         const rd = new FileReader(); rd.onload = () => { const data = this.parseBackup(rd.result);
           if (!data) return this.set({ imp: { name: f.name, ok: false, n: 0 } });
-          if (!habits.some((h) => !h.forever)) { this.set(Object.assign({}, data.settings, { fdM: false, habits: data.habits, done: data.done, cnt: data.cnt, dayOrd: data.dayOrd, grown: data.grown })); return this.toast('تمت الاستعادة: ' + nW(data.habits.length), 'ok', () => this.set(Object.assign({}, oldSet, { habits, done, cnt, grown: s.grown }))); }
+          if (!habits.some((h) => !h.forever)) { this.set(Object.assign({}, data.settings, { habits: data.habits, done: data.done, cnt: data.cnt, dayOrd: data.dayOrd, grown: data.grown })); return this.toast('تمت الاستعادة: ' + nW(data.habits.length), 'ok', () => this.set(Object.assign({}, oldSet, { habits, done, cnt, grown: s.grown }))); }
           this.set({ imp: { name: f.name, ok: true, n: data.habits.length, data } }); }; rd.onerror = () => this.set({ imp: { name: f.name, ok: false, n: 0 } }); rd.readAsText(f); },
       hasImp: !!s.imp, impOk: !!(s.imp && s.imp.ok), impBad: !!(s.imp && !s.imp.ok), impName: s.imp ? s.imp.name : '',
       impTitle: s.imp && s.imp.ok ? 'استيراد هذه النسخة؟' : 'تعذّر قراءة الملف',
@@ -1014,10 +1017,10 @@ export class Component extends Base {
       impMergeL: 'دمج العادات', impRepL: 'استبدال عاداتي بالملف',
       impIcBg: s.imp && !s.imp.ok ? '#fbe4df' : 'var(--soft)', impIc: s.imp && !s.imp.ok ? '#b3261e' : 'var(--acc)',
       impMerge: () => { const I = s.imp, D = I && I.data; if (!D) return this.set({ imp: null }); const m = this.mergeIn({ habits, done, cnt }, D);
-        this.set({ imp: null, fdM: false, habits: m.habits, done: m.done, cnt: m.cnt, grown: Object.assign({}, s.grown, D.grown) });
+        this.set({ imp: null, habits: m.habits, done: m.done, cnt: m.cnt, grown: Object.assign({}, s.grown, D.grown) });
         this.toast(m.added ? 'دُمجت ' + nW(m.added) + ' جديدة مع عاداتك' : 'دُمج السجل، ولا عادات جديدة', 'ok', () => this.set({ habits, done, cnt, grown: s.grown })); },
       impReplace: () => { const I = s.imp, D = I && I.data; if (!D) return this.set({ imp: null });
-        this.set(Object.assign({}, D.settings, { imp: null, fdM: false, habits: D.habits, done: D.done, cnt: D.cnt, dayOrd: D.dayOrd || {}, grown: D.grown || {} }));
+        this.set(Object.assign({}, D.settings, { imp: null, habits: D.habits, done: D.done, cnt: D.cnt, dayOrd: D.dayOrd || {}, grown: D.grown || {} }));
         this.toast('استُبدلت عاداتك بالملف', 'ok', () => this.set(Object.assign({}, oldSet, { habits, done, cnt, dayOrd: s.dayOrd, grown: s.grown }))); },
       impCancel: () => this.set({ imp: null }),
       bkHT: 'عاداتك محفوظة على هاتفك', bkHS: this.L('احفظ نسخة في ملفات الهاتف أيضًا، فهي تبقى معك لو غيّرت الهاتف', 'Save a copy to your files too, so it stays with you if you change phones'),

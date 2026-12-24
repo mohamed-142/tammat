@@ -32,7 +32,7 @@ function plan() {
   setReminders(planReminders(app), done, { done: app.L('تمّت', 'Done'), later: app.L('بعد ساعة', 'In 1 hour'), channel: app.L('تذكير العادات', 'Habit reminders') }).catch((e) => console.error(e));
   // the first habit with a reminder is the moment to ask for the phone's permission
   const h = (s.habits || []).find((x) => x.remind && !x.forever);
-  if (h && s.npAsk && !s.npSh && s.screen === 'app' && s.edit == null && !s.lib && !s.fdM && !s.settings && !s.cnS) app.setState({ npSh: true, npId: h.id });
+  if (h && s.npAsk && !s.npSh && s.screen === 'app' && s.edit == null && !s.lib && !s.prWhere && !s.prCityScr && !s.settings && !s.cnS) app.setState({ npSh: true, npId: h.id });
 }
 async function collectMarks() {
   const keys = await takeMarks();
