@@ -70,7 +70,7 @@ jobs:
       # The pictures from the check, in one place that each run overwrites
       - name: Keep the screenshots
         if: always() && github.event_name != 'schedule'
-        env: { GH_TOKEN: '${{ github.token }}' }
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
         run: |
           cd "$RUNNER_TEMP/screens" || exit 0
           tar czf ../screens.tgz .

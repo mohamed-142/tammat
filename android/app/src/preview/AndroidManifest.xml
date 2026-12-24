@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Test builds are not on Google Play, so they may ring exactly on time without asking the person.
+     The Play build relies on SCHEDULE_EXACT_ALARM, which the person can allow. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+</manifest>

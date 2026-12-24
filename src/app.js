@@ -1,6 +1,6 @@
 // Tammat: the app's state, rules and view values. Screens are in app.html.
 // Ported from the approved mockups; "off" always means days from today (0 = today, -1 = yesterday).
-import { Base } from './base.js';
+import { Base, SETTINGS } from './base.js';
 import { PRAYER, prayerMinutes, cityMinutes } from './prayer.js';
 import { askToNotify, openNotifySettings, openUrl, saveFile } from './platform.js';
 import { FEATURES, VERSION } from './config.js';
@@ -644,6 +644,7 @@ export class Component extends Base {
     const stkT = (n) => n === 2 ? 'يومان متتاليان' : n <= 10 ? this.ar(n) + ' أيام متتالية' : this.ar(n) + ' يومًا متتاليًا';
     const streakOf = (h) => { let n = 0, sh = false, pOff = null; for (let off = isDone(0, h) ? 0 : -1; off >= this.sn(h); off--) { if (!sched(off, h)) continue;
         if (isDone(off, h)) n++; else if (protOf(off, h)) { sh = true; if (pOff == null) pOff = off; } else if (off === -1) continue; else break; } return { n, sh, pOff }; };
+    const oldSet = Object.fromEntries(SETTINGS.map((k) => [k, s[k]])); // for undo after a restore
     this.streakOf = streakOf;
     // today: streak line under each habit (today only)
     todayList.forEach((r, i) => { const h = todayHs[i]; r.stkOn = false; r.stk = ''; r.stkSh = false; r.openSh = () => {}; if (!h || day !== 0) return;
@@ -931,7 +932,7 @@ export class Component extends Base {
       onImport: (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
         const rd = new FileReader(); rd.onload = () => { const data = this.parseBackup(rd.result);
           if (!data) return this.set({ imp: { name: f.name, ok: false, n: 0 } });
-          if (!habits.some((h) => !h.forever)) { this.set({ fdM: false, habits: data.habits, done: data.done, cnt: data.cnt, dayOrd: data.dayOrd }); return this.toast('تمت الاستعادة: ' + nW(data.habits.length), 'ok', () => this.set({ habits, done, cnt })); }
+          if (!habits.some((h) => !h.forever)) { this.set(Object.assign({}, data.settings, { fdM: false, habits: data.habits, done: data.done, cnt: data.cnt, dayOrd: data.dayOrd })); return this.toast('تمت الاستعادة: ' + nW(data.habits.length), 'ok', () => this.set(Object.assign({}, oldSet, { habits, done, cnt }))); }
           this.set({ imp: { name: f.name, ok: true, n: data.habits.length, data } }); }; rd.onerror = () => this.set({ imp: { name: f.name, ok: false, n: 0 } }); rd.readAsText(f); },
       hasImp: !!s.imp, impOk: !!(s.imp && s.imp.ok), impBad: !!(s.imp && !s.imp.ok), impName: s.imp ? s.imp.name : '',
       impTitle: s.imp && s.imp.ok ? 'استيراد هذه النسخة؟' : 'تعذّر قراءة الملف',
@@ -942,8 +943,8 @@ export class Component extends Base {
         this.set({ imp: null, fdM: false, habits: m.habits, done: m.done, cnt: m.cnt });
         this.toast(m.added ? 'دُمجت ' + nW(m.added) + ' جديدة مع عاداتك' : 'دُمج السجل، ولا عادات جديدة', 'ok', () => this.set({ habits, done, cnt })); },
       impReplace: () => { const I = s.imp, D = I && I.data; if (!D) return this.set({ imp: null });
-        this.set({ imp: null, fdM: false, habits: D.habits, done: D.done, cnt: D.cnt, dayOrd: D.dayOrd || {} });
-        this.toast('استُبدلت عاداتك بالملف', 'ok', () => this.set({ habits, done, cnt, dayOrd: s.dayOrd })); },
+        this.set(Object.assign({}, D.settings, { imp: null, fdM: false, habits: D.habits, done: D.done, cnt: D.cnt, dayOrd: D.dayOrd || {} }));
+        this.toast('استُبدلت عاداتك بالملف', 'ok', () => this.set(Object.assign({}, oldSet, { habits, done, cnt, dayOrd: s.dayOrd }))); },
       impCancel: () => this.set({ imp: null }),
       bkHT: 'عاداتك محفوظة على هاتفك', bkHS: this.L('احفظ نسخة في ملفات الهاتف أيضًا، فهي تبقى معك لو غيّرت الهاتف', 'Save a copy to your files too, so it stays with you if you change phones'),
       showSettings: !!s.settings, closeSettings: () => this.set({ settings: false }), isDarkNow: darkNow, isLightNow: !darkNow, themeAria: darkNow ? 'الوضع الفاتح' : 'الوضع الغامق', flipTheme: () => this.set({ theme: darkNow ? 'light' : 'dark' }),

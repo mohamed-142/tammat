@@ -49,6 +49,7 @@ for _ in range(40):
 else: print(sh('date'), sh('dumpsys alarm | grep -B2 -A8 tammat | head -60', ok=False)); raise SystemExit('No notification came')
 sh('cmd statusbar expand-notifications'); time.sleep(2); shot('notification')
 print(sh('dumpsys notification --noredact | grep -A40 "pkg=app.tammat" | grep -E "android.title|android.text|actions" | head', ok=False))
+x, y = find('Walk 20|مشي ٢٠'); sh('input swipe %d %d %d %d 600' % (x, y, x, y + 500)); time.sleep(2); shot('notification-open')
 tap('^\\s*(Done|DONE|تمّت)\\s*$'); time.sleep(1); sh('cmd statusbar collapse'); start(); time.sleep(5); shot('marked')
 find('Done today|أنجزتها اليوم|Day complete|أتممت يومك')
 sh('am force-stop ' + APP); start(); time.sleep(5); find('Done today|أنجزتها اليوم|Day complete|أتممت يومك'); shot('after-restart')

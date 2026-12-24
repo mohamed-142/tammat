@@ -74,9 +74,9 @@ final class Reminders {
         return o.optLong("at");
     }
 
-    private static PendingIntent alarm(Context c) {
+    private static PendingIntent alarm(Context c, int id) {
         Intent i = new Intent(c, ReminderReceiver.class).setAction(FIRE);
-        return PendingIntent.getBroadcast(c, 1, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        return PendingIntent.getBroadcast(c, id, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     static synchronized void setAlarm(Context c) {
@@ -85,13 +85,20 @@ final class Reminders {
         long next = Long.MAX_VALUE;
         for (int i = 0; i < items.length(); i++) next = Math.min(next, timeOf(items.optJSONObject(i)));
         if (next == Long.MAX_VALUE) {
-            am.cancel(alarm(c));
+            am.cancel(alarm(c, 1));
+            am.cancel(alarm(c, 2));
             return;
         }
         next = Math.max(next, System.currentTimeMillis() + 500);
         boolean exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms();
-        if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, alarm(c));
-        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, alarm(c));
+        if (exact) {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, alarm(c, 1));
+            am.cancel(alarm(c, 2));
+        } else {
+            // Without that permission: at most ten minutes late while the phone is in use, and still delivered when it sleeps
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next, alarm(c, 1));
+            am.setWindow(AlarmManager.RTC_WAKEUP, next, 10 * 60_000L, alarm(c, 2));
+        }
     }
 
     /** Shows what is due, drops it from the list, and sets the next alarm. */

@@ -44,10 +44,40 @@ export function cleanHabit(h, today) {
   return o;
 }
 
+// Settings from a file, keeping only values the app itself could have written.
+export function cleanSettings(raw) {
+  const s = plain(raw), o = {}, one = (k, list) => { if (list.includes(s[k])) o[k] = s[k]; };
+  one('theme', ['light', 'dark', 'sys']); one('acc', ['teal', 'berry', 'blue', 'char']); one('fsz', ['s', 'm', 'l']); one('wkStart', [0, 1, 2]); one('auto', [true, false]); one('prAsr', [0, 1]); one('prSrc', ['manual', 'gps']); one('prLocSet', [true, false]);
+  ['mt', 'et'].forEach((k) => { if (TIME.test(s[k])) o[k] = s[k]; });
+  ['prCityId', 'prMethod'].forEach((k) => { if (typeof s[k] === 'string' && /^[\w-]{1,40}$/.test(s[k])) o[k] = s[k]; });
+  if (s.tg && typeof s.tg === 'object') { o.tg = {}; ['pray', 'hijri', 'notif', 'morning', 'evening'].forEach((k) => { if (typeof s.tg[k] === 'boolean') o.tg[k] = s.tg[k]; }); }
+  if (s.prAdj && typeof s.prAdj === 'object') { o.prAdj = {}; ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'].forEach((k) => { if (Number.isInteger(s.prAdj[k]) && Math.abs(s.prAdj[k]) <= 30) o.prAdj[k] = s.prAdj[k]; }); }
+  if (o.tg && o.tg.pray && !o.prCityId) o.tg.pray = false;
+  return o;
+}
+
+// The old Adati website exported { app: 'habit-tracker', config: { tasks, versions }, ticks: { 'day|task': true } },
+// where versions are the weekly plans over time and weekdays start on Sunday.
+function fromOldSite(j) {
+  const cfg = plain(j.config), tasks = plain(cfg.tasks), vs = (Array.isArray(cfg.versions) ? cfg.versions : []).filter((v) => v && v.days).sort((a, b) => (a.from < b.from ? -1 : 1));
+  const has = (v, d, id) => Array.isArray(v.days[d]) && v.days[d].includes(id), week = [0, 1, 2, 3, 4, 5, 6], order = [];
+  vs.slice().reverse().forEach((v) => week.forEach((d) => (Array.isArray(v.days[d]) ? v.days[d] : []).forEach((id) => { if (!order.includes(id)) order.push(id); })));
+  const habits = order.filter((id) => tasks[id] && !tasks[id].deleted).map((id) => {
+    const t = tasks[id], last = vs.filter((v) => week.some((d) => has(v, d, id))).pop(), first = vs.find((v) => week.some((d) => has(v, d, id))), dn = {};
+    week.forEach((d) => { if (t.nameByDay && t.nameByDay[d]) dn[(d + 1) % 7] = t.nameByDay[d]; });
+    return { id, name: t.name, kind: 'once', a: 'none', remind: false, days: [6, 0, 1, 2, 3, 4, 5].map((d) => (has(last, d, id) ? 1 : 0)), link: t.link, dn: Object.keys(dn).length ? dn : undefined,
+      since: first.from > '0000-01-01' ? first.from : undefined, forever: !!t.completed, foreverOn: t.completed };
+  });
+  const done = {};
+  Object.entries(plain(j.ticks)).forEach(([k, v]) => { if (v === true) done[k.replace('|', ':')] = true; });
+  return { format: 'habits-backup', habits, done };
+}
+
 // A backup file's text as { habits, done, cnt, dayOrd, settings }, or null when it cannot be read.
 export function parseBackup(txt, today) {
   let j;
   try { j = JSON.parse(txt); } catch (x) { return null; }
+  if (j && j.app === 'habit-tracker' && j.config) j = fromOldSite(j);
   if (!j || typeof j !== 'object' || j.format !== 'habits-backup' || !Array.isArray(j.habits)) return null;
   const seen = new Set(), habits = [];
   j.habits.forEach((h) => { const c = cleanHabit(h, today); if (c && !seen.has(c.id)) { seen.add(c.id); habits.push(c); } });
@@ -59,7 +89,7 @@ export function parseBackup(txt, today) {
   Object.entries(plain(j.dayOrd)).forEach(([k, v]) => { if (/^[0-6]$/.test(k) && Array.isArray(v)) dayOrd[k] = v.filter((x) => seen.has(x)); });
   // a habit without a start date starts at its first record
   j.habits.forEach((h) => { const c = h && habits.find((x) => x.id === h.id); if (!c) return; const ks = Object.keys(done).filter((k) => k.slice(k.indexOf(':') + 1) === c.id).map((k) => k.slice(0, 10)).sort(); if (ks[0] && ks[0] < c.since) c.since = ks[0]; });
-  return { habits, done, cnt, dayOrd, settings: plain(j.settings) };
+  return { habits, done, cnt, dayOrd, settings: cleanSettings(j.settings) };
 }
 
 export class Base extends Component {
