@@ -76,9 +76,9 @@ def comes(title, day, clock, name):
     else: shot('no-reminder'); print(sh('dumpsys alarm | grep -B2 -A8 tammat | head -60', ok=False)); raise SystemExit('No reminder: ' + name)
     sh('cmd statusbar expand-notifications'); time.sleep(1); shot('reminder-' + name); tap('Clear all|مسح الكل', 5); sh('cmd statusbar collapse', ok=False); time.sleep(1)
 def tomorrow(n): return time.strftime('%m%d', time.localtime(time.mktime(time.strptime(year + day, '%Y%m%d')) + n * 86400 + 7200))
-def edit(): tap('^\\s*(Habits|العادات)\\s*$'); tap('Walk 20|مشي ٢٠'); tap('^\\s*Edit\\s*$|^\\s*تعديل\\s*$')
+def edit(): tap('^\\s*(Habits|العادات)\\s*$'); tap('Walk 20|مشي ٢٠'); tap('^Edit|^تعديل')
 # an edited time, closed at once after saving
-edit(); tap('^5:00|^٥:٠٠'); tap('^\\s*(AM|ص)\\s*$'); tap('^\\s*(Done|تم)\\s*$'); x, y = find('^\\s*(Save|حفظ)\\s*$')
+edit(); tap('Choose time|اختيار الساعة'); tap('^\\s*(AM|ص)\\s*$'); tap('^\\s*(Done|تم)\\s*$'); x, y = find('^\\s*(Save|حفظ)\\s*$')
 sh('input tap %d %d; input keyevent KEYCODE_HOME; sleep 0.4; am kill %s' % (x, y, APP), ok=False); swipe_away()
 comes('Walk 20', tomorrow(1), '0459', 'edited-time')
 # a new habit of one's own, at the time the editor suggests (8 PM)
