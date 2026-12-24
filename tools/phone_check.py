@@ -40,6 +40,11 @@ def find(text, wait=20, only={}):
         time.sleep(1)
 def tap(text, wait=20, only={}):
     x, y = find(text, wait, only); sh('input tap %d %d' % (x, y)); time.sleep(1); print('tapped', text, flush=True)
+def force_stop():
+    # Android clears up after a stopped app for a moment, and can take a newly opened one away with it
+    sh('am force-stop ' + APP); end = time.time() + 10
+    while time.time() < end and sh('pidof ' + APP, ok=False).strip(): time.sleep(.5)
+    time.sleep(2)
 def start(): sh('am start -W -n %s/app.tammat.habits.MainActivity' % APP)
 def opened():
     # the opening animation covers a page that already answers searches, so wait until it is gone
@@ -72,7 +77,7 @@ print(sh('dumpsys notification --noredact | grep -A40 "pkg=app.tammat" | grep -E
 x, y = find('Walk 20|مشي ٢٠'); sh('input swipe %d %d %d %d 600' % (x, y, x, y + 500)); time.sleep(2); shot('notification-open')
 tap('^\\s*(Done|DONE|تمّت)\\s*$'); time.sleep(1); sh('cmd statusbar collapse'); opened(); shot('marked')
 find('Done today|أنجزتها اليوم|Day complete|أتممت يومك')
-sh('am force-stop ' + APP); opened(); find('Done today|أنجزتها اليوم|Day complete|أتممت يومك'); shot('after-restart')
+force_stop(); opened(); find('Done today|أنجزتها اليوم|Day complete|أتممت يومك'); shot('after-restart')
 x, y = find('Walk 20|مشي ٢٠'); sh('input swipe 250 %d 850 %d 250' % (y, y + 40)); time.sleep(2); shot('yesterday')
 if 'Walk 20' in screen(): raise SystemExit('The swipe did not open yesterday')
 tap('Back to today|عد إلى اليوم'); find('Walk 20|مشي ٢٠'); print('The ring goes back to today')
@@ -105,7 +110,7 @@ comes('Walk 20', tomorrow(1), '0459', 'edited-time')
 opened(); tap('^\\s*(Habits|العادات)\\s*$'); tap('Add a habit|أضف عادة|إضافة عادة'); tap('Write (your own|a new habit)|اكتب عاد'); tap('^\\s*(Save|حفظ)\\s*$'); swipe_away()
 comes('New habit', tomorrow(1), '1959', 'new-habit')
 # after the phone restarts (its alarms are gone, and it tells the app)
-sh('am force-stop ' + APP); opened(); swipe_away()
+force_stop(); opened(); swipe_away()
 sh('su root am broadcast -a android.intent.action.BOOT_COMPLETED -p ' + APP, ok=False); time.sleep(2)
 comes('Walk 20', tomorrow(2), '0459', 'after-restart')
 opened(); tap('Settings|الإعدادات')
@@ -119,10 +124,16 @@ for _ in range(3): sh(where, ok=False); time.sleep(1)
 shot('location'); tap('^Prayer time settings|^إعدادات المواقيت'); find('Alexandria|الإسكندرية'); shot('prayer-times'); sh('input keyevent KEYCODE_BACK'); time.sleep(1)
 # the app lock, with a PIN on the phone
 sh('locksettings set-pin 1234')
+def asking(): return re.search('BiometricPrompt|Credential', sh('dumpsys window | grep mCurrentFocus', ok=False)) is not None
 def pin():
-    time.sleep(2); sh('input text 1234'); time.sleep(1); sh('input keyevent KEYCODE_ENTER'); time.sleep(3)
+    # the phone's own PIN screen can be slow to come; a PIN typed before it would go nowhere
+    end = time.time() + 15
+    while time.time() < end and not asking(): time.sleep(.5)
+    print('PIN screen:', sh('dumpsys window | grep mCurrentFocus', ok=False).strip(), flush=True)
+    time.sleep(1); sh('input text 1234'); time.sleep(1); sh('input keyevent KEYCODE_ENTER'); time.sleep(3)
 sh('input swipe 500 700 500 2000 200'); time.sleep(1); tap('Lock app|قفل التطبيق', only={'checkable': 'true'}); pin()
-sh('am force-stop ' + APP); start(); time.sleep(6)
+find('Lock app|قفل التطبيق', only={'checked': 'true'}); time.sleep(1); print('The lock is on')
+force_stop(); start(); time.sleep(6)
 if 'Your habits today' in screen(): raise SystemExit('The app opened without the lock')
 pin(); find('Your habits today|عاداتك اليوم'); print('The lock works')
 tap('Settings|الإعدادات'); tap('Lock app|قفل التطبيق', only={'checkable': 'true'}); pin(); sh('locksettings clear --old 1234', ok=False)
