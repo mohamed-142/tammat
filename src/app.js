@@ -1,9 +1,10 @@
 // Tammat: the app's state, rules and view values. Screens are in app.html.
 // Ported from the approved mockups; "off" always means days from today (0 = today, -1 = yesterday).
-import { Base, SETTINGS } from './base.js';
+import { Base, SETTINGS, grownDays } from './base.js';
 import { findPlaces, nearestPlace, placeById } from './places.js';
 import { PRAYER, prayerMinutes, cityMinutes } from './prayer.js';
 import { askToNotify, canLock, isNative, locate, openNotifySettings, openUrl, saveFile, unlock } from './platform.js';
+import { FULL } from './tree.js';
 import { FEATURES, VERSION } from './config.js';
 
 const LANG = 'ar';
@@ -11,16 +12,17 @@ const LANG = 'ar';
 const noRemind = (habits) => habits.map((h) => (h.remind ? Object.assign({}, h, { remind: false }) : h));
 
 export class Component extends Base {
+  // fd: the habit's place in the short list of the first day; fdo: what differs there; fds: its line there
   packsData() {
     const F = [0, 0, 0, 0, 0, 0, 1];
     return [
       { id: 'fard', w: true, ic: 'mosque', name: 'الصلاة', sum: 'الفرائض، السنن الرواتب، الضحى، الوتر', desc: 'مرتبة من الأسهل للأصعب. اختر ما يناسبك.', note: '', items: [
-        { n: 'الصلوات الخمس في وقتها', a: 'none', k: 'count', tg: 5, lv: 'b' }, { n: 'السنن الرواتب', a: 'none', k: 'count', tg: 12, st: 2, s: '١٢ ركعة مع الصلوات', lv: 'b', nd: true }, { n: 'صلاة الضحى', a: 'dhuhr', off: -60, lv: 'm', nd: true }, { n: 'الوتر', a: 'isha', off: 30, lv: 'm', nd: true } ] },
+        { n: 'الصلوات الخمس في وقتها', a: 'none', k: 'count', tg: 5, lv: 'b' }, { n: 'السنن الرواتب', fd: 3, fds: 'مع الصلوات', a: 'none', k: 'count', tg: 12, st: 2, s: '١٢ ركعة مع الصلوات', lv: 'b', nd: true }, { n: 'صلاة الضحى', fd: 2, a: 'dhuhr', off: -60, lv: 'm', nd: true }, { n: 'صلاة الوتر', fd: 5, a: 'isha', off: 30, lv: 'm', nd: true } ] },
       { id: 'adhkar', w: true, ic: 'beads', name: 'الأذكار', sum: 'الصباح، المساء، الاستغفار، النوم، الصلاة على النبي ﷺ', desc: 'مرتبة من الأسهل للأصعب. اختر ما يناسبك.', note: '', items: [
-        { n: 'أذكار الصباح', a: 'fajr', off: 20, lv: 'b' }, { n: 'أذكار المساء', a: 'asr', off: 10, lv: 'b' }, { n: 'أذكار النوم', a: 'none', lv: 'm' },
-        { n: 'الاستغفار', a: 'none', k: 'count', tg: 100, cw: true, s: 'عدد تختاره أنت', lv: 'b' }, { n: 'الصلاة على النبي ﷺ', a: 'none', k: 'count', tg: 1000, cw: true, s: 'عدد تختاره أنت', lv: 'm' }, { n: 'الإكثار من الصلاة على النبي ﷺ', a: 'none', days: F, lv: 'm', nd: true, s: 'يوم الجمعة' } ] },
+        { n: 'أذكار الصباح', fd: 1, a: 'fajr', off: 20, lv: 'b' }, { n: 'أذكار المساء', fd: 4, a: 'asr', off: 10, lv: 'b' }, { n: 'أذكار النوم', a: 'none', lv: 'm' },
+        { n: 'الاستغفار', fd: 7, a: 'none', k: 'count', tg: 100, cw: true, s: 'عدد تختاره أنت', lv: 'b' }, { n: 'الصلاة على النبي ﷺ', fd: 8, fdo: { tg: 100 }, a: 'none', k: 'count', tg: 1000, cw: true, s: 'عدد تختاره أنت', lv: 'm' }, { n: 'الإكثار من الصلاة على النبي ﷺ', a: 'none', days: F, lv: 'm', nd: true, s: 'يوم الجمعة' } ] },
       { id: 'quran', w: true, ic: 'book', name: 'القرآن', sum: 'سورة الملك، سورة الكهف يوم الجمعة، الورد اليومي', desc: 'مرتبة من الأسهل للأصعب. اختر ما يناسبك.', note: '', items: [
-        { n: 'ورد القرآن، صفحتان', a: 'isha', off: 20, lv: 'm' }, { n: 'سورة الملك قبل النوم', a: 'none', lv: 'b' }, { n: 'حفظ آية جديدة', a: 'none', lv: 'a' }, { n: 'سورة الكهف', a: 'none', days: F, lv: 'b', nd: true, s: 'يوم الجمعة' } ] },
+        { n: 'صفحتان من القرآن الكريم', fd: 6, fdo: { a: 'none', off: 0 }, a: 'isha', off: 20, lv: 'm' }, { n: 'سورة الملك قبل النوم', a: 'none', lv: 'b' }, { n: 'حفظ آية جديدة', a: 'none', lv: 'a' }, { n: 'سورة الكهف', a: 'none', days: F, lv: 'b', nd: true, s: 'يوم الجمعة' } ] },
       { id: 'birr', w: true, ic: 'heart', name: 'البر والصدقة', sum: 'بر الوالدين، صلة الرحم، صدقة الجمعة', desc: 'عادات أسبوعية، وليست يومية. اختر اليوم الذي يناسبك.', note: '', items: [
         { n: 'بر الوالدين', a: 'none', wk: true, s: 'زيارة أو مكالمة', lv: 'b' }, { n: 'صلة الرحم', a: 'none', wk: true, s: 'تواصل مع قريب', lv: 'b' }, { n: 'صدقة الجمعة', a: 'none', days: F, s: 'ولو بالقليل', lv: 'b' } ] },
       { id: 'fast', w: true, ic: 'moon', name: 'الصيام', sum: 'الأيام البيض، الاثنين والخميس، عشر ذي الحجة', desc: 'تظهر كل عادة في أيامها فقط. مرتبة من الأسهل للأصعب.', tip: 'ابدأ بيوم واحد في الأسبوع، وزِد عندما تتعوّد.', note: '', items: [
@@ -116,7 +118,7 @@ export class Component extends Base {
   anchorName(a) {
     return { fajr: 'الفجر', dhuhr: 'الظهر', asr: 'العصر', maghrib: 'المغرب', isha: 'العشاء' }[a];
   }
-  snapBk(data, size, auto) { const cp = (o) => JSON.parse(JSON.stringify(o || {})); return { at: Date.now(), auto, size, data: { habits: cp(data.habits || []), done: cp(data.done), cnt: cp(data.cnt), dayOrd: cp(data.dayOrd) } }; }
+  snapBk(data, size, auto) { const cp = (o) => JSON.parse(JSON.stringify(o || {})); return { at: Date.now(), auto, size, data: { habits: cp(data.habits || []), done: cp(data.done), cnt: cp(data.cnt), dayOrd: cp(data.dayOrd), grown: cp(data.grown) } }; }
   mergeIn(cur, inc) { const byName = {}; cur.habits.forEach((h) => { byName[h.name.trim()] = h.id; }); const idMap = {}, add = [], ids = new Set(cur.habits.map((h) => h.id));
     inc.habits.forEach((h) => { const nm = h.name.trim(); if (byName[nm]) { idMap[h.id] = byName[nm]; return; } let id = h.id; while (ids.has(id)) id = id + 'm'; ids.add(id); idMap[h.id] = id; add.push(Object.assign({}, h, { id })); });
     const rk = (k) => { const i = k.indexOf(':'); if (i < 0) return k; const hid = k.slice(i + 1); return k.slice(0, i + 1) + (idMap[hid] || hid); };
@@ -175,22 +177,81 @@ export class Component extends Base {
     if (k === 'h') { let h = parseInt(this.en(tp.hs), 10) || 12; h = ((h - 1 + d + 12) % 12) + 1; this.setState({ tp: Object.assign({}, tp, { hs: this.ar(h), err: '' }) }); }
     else { let m = parseInt(this.en(tp.ms), 10) || 0; m = (m + d + 60) % 60; this.setState({ tp: Object.assign({}, tp, { ms: (m < 10 ? '٠' : '') + this.ar(m), err: '' }) }); }
   }
-  toast(msg, kind, undo) {
+  // Only for adding, deleting or editing habits, for backups, and for problems. Anything whose result is already on the screen needs none.
+  toast(msg, kind, undo, problem) {
+    this.leafStop();
     this._undo = undo || null;
-    this.setState({ toast: msg, tk: kind || 'ok' });
+    this.setState({ toast: msg, tk: kind || 'ok', tLong: !!problem });
     clearTimeout(this._tt);
-    this._tt = setTimeout(() => { this._undo = null; this.setState({ toast: '' }); }, undo ? 4000 : 1600);
+    this._tt = setTimeout(() => { this._undo = null; this.setState({ toast: '' }); }, undo || problem ? 4000 : 1600);
   }
+  problem(msg, kind) { this.toast(msg, kind || 'remove', null, true); }
   ar(n) { return Number(n).toLocaleString('ar-EG', { useGrouping: false }); }
 
   dwN(n) { return n === 1 ? 'يوم واحد' : n === 2 ? 'يومان' : n <= 10 ? this.ar(n) + ' أيام' : this.ar(n) + ' يومًا'; }
   dwA(n) { return n === 1 ? 'يومًا واحدًا' : n === 2 ? 'يومين' : n <= 10 ? this.ar(n) + ' أيام' : this.ar(n) + ' يومًا'; }
-  plantV(lv) { const o = {}; for (let i = 1; i <= 5; i++) { o['o' + i] = i <= lv ? 1 : 0; o['f' + i] = i < lv ? '#7cbf4f' : '#a6d98a'; } o.fl = lv >= 5 ? 1 : 0; return o; }
+  dwG(n) { return n === 1 ? 'يوم واحد' : this.dwA(n); } // after a preposition
+  // ---- the tree
+  // the days with something logged; deleting a habit never takes its days away
+  treeDays() { const { done, grown } = this.state; return this.memo('tree', [done, grown, this.n0], () => new Set(Object.keys(grownDays(done, grown)).filter((d) => this.offIso(d) <= 0))); }
+  treeText(days) {
+    const n = days.size, now = days.has(this.iso(0)), tree = n >= 100, name = this.L(tree ? 'شجرتك' : 'نبتتك', tree ? 'Your tree' : 'Your plant');
+    const flower = 30 - n % 30, twig = 7 - n % 7, inDays = (x) => this.L('بعد ' + this.dwG(x), x === 1 ? 'tomorrow' : 'in ' + x + ' days');
+    const next = !n ? this.L('كل يوم تسجّل فيه تنبت ورقة جديدة.', 'Every day you log something, a new leaf grows.')
+      : !now ? (n >= FULL ? this.L('زهرة اليوم جاهزة. سجّل عادة واحدة لتتفتّح.', 'Today’s flower is ready. Log one habit to open it.') : this.L('برعم اليوم جاهز. سجّل عادة واحدة ليتفتّح.', 'Today’s bud is ready. Log one habit to open it.'))
+      : n >= FULL ? this.L('كل يوم تتفتّح زهرة جديدة.', 'A new flower opens every day.')
+      : n < 7 ? this.L(inDays(twig) + ' يكتمل أول أسبوع.', 'The first week is complete ' + inDays(twig) + '.')
+      : n % 30 === 0 ? this.L('ومعها تفتّحت زهرة جديدة.', 'And a new flower opened with it.')
+      : n % 7 === 0 && flower > 6 ? (n === 7 ? this.L('اكتمل أول أسبوع.', 'The first week is complete.') : this.L('واكتمل غصن جديد.', 'And a new twig is complete.'))
+      : flower <= twig || flower <= 6 ? this.L(inDays(flower) + ' تتفتّح زهرة جديدة.', 'A new flower opens ' + inDays(flower) + '.')
+      : this.L(inDays(twig) + ' يكتمل غصن جديد.', 'A new twig is complete ' + inDays(twig) + '.');
+    const age = n ? this.L(name + ' عمرها ' + this.dwN(n), name + ' is ' + this.dwN(n) + ' old') : this.L('نبتتك تبدأ مع أول عادة تسجّلها', 'Your plant starts with the first habit you log'), mark = now ? 'new' : 'bud';
+    return { one: 1, two: 2, full: FULL, trN: n, trMark: mark, trAge: age, trNext: next, trAria: age + '. ' + next, trTag: !now ? '' : n > FULL ? this.L('تفتّحت زهرة اليوم', 'Today’s flower is open') : this.L('نبتت ورقة اليوم', 'Today’s leaf has grown'),
+      trNow: this.L(name + ' عمرها الآن ' + this.dwN(n), name + ' is now ' + this.dwN(n) + ' old'), trGrew: this.L(name + ' كبرت يومًا. ', name + ' grew one more day. '), trCalm: this.L('لو غبت لا تذبل، تنتظرك فقط', 'If you’re away it won’t wilt. It just waits for you'),
+      budT: n >= FULL ? this.L('زهرة جديدة تنتظر أول عادة اليوم', 'A new flower awaits today’s first habit') : this.L('برعم جديد ينتظر أول عادة اليوم', 'A new bud awaits today’s first habit'),
+      trWait: this.L(name + ' ما زالت هنا. ابدأ من اليوم بعادة واحدة.', name + ' is still here. Start today with one habit.'),
+      trTexts: { ...this.treeTouch(days), mark, rtl: this.prLang() === 'ar', num: (x) => this.ar(x), nth: (x) => this.L('اليوم ', 'Day ') + this.ar(x), play: this.L('شاهدها تكبر من أول يوم', 'Watch it grow from day one'), stop: this.L('إيقاف', 'Pause'),
+        leaves: this.L('ورقة · كل يوم', 'leaves · daily'), twigs: this.L('غصن · كل أسبوع', 'twigs · weekly'), flowers: n > FULL ? this.L('زهرة', 'flowers') : this.L('زهرة · كل ٣٠ يومًا', 'flowers · 30 days') } };
+  }
+  // what was done on the days of the tree, for touching it: day k is the k-th logged day
+  treeTouch(days) {
+    const { habits, done, cnt } = this.state, list = this.memo('treeList', [days], () => [...days].sort()), off = (k) => this.offIso(list[k - 1]);
+    const day = (k) => { const o = off(k), d = this.dt(o), wd = this.weekdays()[d.getDay()]; return { num: this.ar(d.getDate()), wd, tag: this.L(wd, wd.slice(0, 3)), date: this.dShort(list[k - 1]) }; };
+    const hN = (n) => this.L(n === 1 ? 'عادة واحدة' : n === 2 ? 'عادتين' : this.ar(n) + (n % 100 >= 3 && n % 100 <= 10 ? ' عادات' : ' عادة'), n === 1 ? '1 habit' : n + ' habits');
+    const xN = (n) => this.L(n === 1 ? 'مرة واحدة' : n === 2 ? 'مرتين' : this.ar(n) + (n % 100 >= 3 && n % 100 <= 10 ? ' مرات' : ' مرة'), n === 1 ? 'once' : n === 2 ? 'twice' : n + ' times');
+    const did = (n) => this.L('أنجزت ' + hN(n), 'You did ' + hN(n)), isDone = (o, h) => !!done[this.K(o, h.id)];
+    return { day,
+      dayCard: (k) => { // only what was done; nothing is said about the rest
+        const o = off(k), d = day(k), was = habits.filter((h) => isDone(o, h)), due = habits.filter((h) => !h.ramadan && !h.wt && this.onDay(o, h));
+        return { title: d.wd + this.L(' ', ', ') + d.date, sub: k > FULL ? this.L('زهرة من عامك الثاني', 'A flower from your second year') : this.L('الورقة رقم ' + this.ar(k), 'Leaf ' + k), full: due.length > 0 && due.every((h) => isDone(o, h)),
+          got: was.length ? did(was.length) : this.L('سجّلت في هذا اليوم', 'You logged something on this day'), done: was.map((h) => (h.dn && h.dn[this.wdI(o)]) || h.name),
+          some: habits.filter((h) => !isDone(o, h) && h.kind === 'count' && cnt[this.K(o, h.id)] > 0).map((h) => h.name + ': ' + this.ar(cnt[this.K(o, h.id)])) };
+      },
+      sumCard: (a, b, kind) => {
+        let all = 0; const c = habits.map((h) => { let x = 0; for (let k = a; k <= b; k++) if (isDone(off(k), h)) x++; all += x; return { x, name: h.name }; }).filter((r) => r.x).sort((p, q) => q.x - p.x);
+        const A = day(a).date, B = day(b).date;
+        return { title: kind === 'flower' ? this.L('زهرة ٣٠ يومًا', 'A 30-day flower') : b - a === 6 ? this.L('غصن ٧ أيام', 'A 7-day twig') : this.L('غصن ينمو', 'A growing twig'), sub: a === b ? A : this.L('من ' + A + ' إلى ' + B, A + ' to ' + B),
+          got: all ? did(all) : this.L('سجّلت في هذه الأيام', 'You logged something on these days'), some: c.slice(0, 6).map((r) => r.name + ': ' + xN(r.x)) };
+      },
+      hint: this.L('المس غصنًا، أو مرّر إصبعك على الأوراق', 'Tap a twig, or slide over the leaves'), back: this.L('العودة إلى الشجرة', 'Back to the tree'), older: this.L('الغصن السابق', 'Previous twig'), newer: this.L('الغصن التالي', 'Next twig'),
+      full: this.L('أتممت يومك', 'Day complete'), bloom: this.L('هنا تفتّحت زهرة. ماذا أنجزت في أيامها الثلاثين؟', 'A flower opened here. See its 30 days'), again: (k) => this.L('وعليها زهرة ' + day(k).date, 'It also carries the flower of ' + day(k).date) };
+  }
+  // once the new leaf has been looked at, the dot on Progress goes
+  leafSeen() { const today = this.iso(0); return this.treeDays().has(today) ? { leafSeen: today } : {}; }
+  // the first habit of the day: a small card shows the new leaf, after the check's own moment and never over a message
+  leafSoon(day) {
+    const today = this.iso(0), first = Object.keys(this.state.done || {}).filter((k) => this.state.done[k] && k.startsWith(today)).length === 1;
+    if (day !== 0 || !first || this._lfDay === today) return;
+    clearTimeout(this._lt);
+    const show = () => { const s = this.state; if (s.toast || s.cnS) { this._lt = setTimeout(show, 300); return; } if (!this.treeDays().has(today)) return; this._lfDay = today; this.set({ lf: true }); this._lt = setTimeout(() => this.set({ lf: false }), 2600); };
+    this._lt = setTimeout(show, 800);
+  }
+  leafStop() { if (this.state.lf) { clearTimeout(this._lt); this.set({ lf: false }); } }
   // moment after a check: 1 = celebrate in place (.9s), 2 = slide out of the list (.3s), 3 = land in the done group (.3s)
   jmPut(k, v) { const m = Object.assign({}, this._jm); if (v) m[k] = v; else delete m[k]; this._jm = m; this.set({ jm: m }); }
   jmStop(k) { this._jT = this._jT || {}; (this._jT[k] || []).forEach(clearTimeout); delete this._jT[k]; }
-  unJust(id, day) { const k = day + ':' + id; this.jmStop(k); this.jmPut(k, 0); }
-  markJust(id, day) { try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
+  unJust(id, day) { const k = day + ':' + id; this.jmStop(k); this.jmPut(k, 0); this.leafStop(); }
+  markJust(id, day) { this.leafSoon(day); try { if (navigator.vibrate) navigator.vibrate(12); } catch (e) {}
     const k = day + ':' + id; this.jmStop(k); this.set({ wbOn: false });
     if (this.lessMotion()) return this.jmPut(k, 0);
     this.jmPut(k, 1); this._jT[k] = [[650, 2], [900, 3], [1250, 0]].map(([t, v]) => setTimeout(() => this.jmPut(k, v), t)); }
@@ -205,11 +266,11 @@ export class Component extends Base {
     const fsVals = { fsList: FS.map(([k, l, v, px]) => { const on = k === fk; return { l, on: on ? 'true' : 'false', px, bg: on ? 'var(--sur)' : 'transparent', sh: on ? '0 1px 2px rgba(0,0,0,0.08)' : 'none', fw: on ? 700 : 500, pick: () => this.set({ fsz: k }) }; }) };
     return { ...fsVals, bkLast, wsName: WS[k], wsOpen: !!s.wsO, openWs: () => this.set({ wsO: true }),
       wsList: WS.map((l, i) => ({ l, on: i === k ? 'true' : 'false', sep: i ? '1px solid var(--bd)' : '0', rBd: i === k ? 'var(--acc)' : 'var(--bd)', rDot: i === k ? 'var(--acc)' : 'transparent', fw: i === k ? 600 : 400,
-        pick: () => { this.set({ wkStart: i, wsO: false, wk: 0, stW: null }); this.toast('يبدأ الأسبوع يوم ' + l, 'ok'); } })),
+        pick: () => { this.set({ wkStart: i, wsO: false, wk: 0, stW: null }); } })),
       
       lkShow: isNative, lkOn: s.appLock ? 'true' : 'false', lkBg: s.appLock ? 'var(--acc)' : 'var(--bd)', lkSide: s.appLock ? 'inset-inline-end' : 'inset-inline-start',
-      toggleLk: () => { canLock().then((ok) => { if (!ok && !s.appLock) return this.toast(this.L('فعّل قفل الشاشة أو البصمة من إعدادات الهاتف أولًا', 'Set up a screen lock or fingerprint in your phone’s settings first'), 'remove');
-        return unlock(this.L('تأكيد', 'Confirm')).then((yes) => { if (!yes) return; this.set({ appLock: !s.appLock }); this.toast(s.appLock ? 'أُلغي قفل التطبيق' : 'سيطلب التطبيق بصمتك عند فتحه', 'ok'); }); }); },
+      toggleLk: () => { canLock().then((ok) => { if (!ok && !s.appLock) return this.problem(this.L('فعّل قفل الشاشة أو البصمة من إعدادات الهاتف أولًا', 'Set up a screen lock or fingerprint in your phone’s settings first'));
+        return unlock(this.L('تأكيد', 'Confirm')).then((yes) => { if (!yes) return; this.set({ appLock: !s.appLock }); }); }); },
       pvLines: [this.L('عاداتك وسجلّك محفوظة على هاتفك. لا نرى منها شيئًا.', 'Your habits and history stay on your phone. We see none of it.'),
         this.L('موقعك، إن سمحت به، يُستخدم على هاتفك لحساب مواقيت الصلاة فقط.', 'Your location, if you allow it, is used on your phone only to work out prayer times.'),
         this.L('إن كان النسخ الاحتياطي من Google مفعّلًا على هاتفك، فقد يحفظ نسخة من بيانات التطبيق في حسابك أنت.', 'If Google backup is on, your phone may keep a copy of the app’s data in your own account.'),
@@ -240,7 +301,7 @@ export class Component extends Base {
   prTimes(s, off = 0) { const c = this.prCity(s), r = prayerMinutes(c, this.prMk(s, c), this.dt(off)), a = s.prAdj || {};
     const o = { fajr: r[0], sunrise: r[1], dhuhr: r[2], asr: this.prHan(s, c) ? r[6] : r[3], maghrib: r[4], isha: r[5] };
     Object.keys(a).forEach((k) => { o[k] += a[k]; }); return o; }
-  prayVals(s, tg, toast) {
+  prayVals(s, tg) {
     const X = this.prX(), c = this.prCity(s), mk = this.prMk(s, c), auto = !s.prMethod || s.prMethod === 'auto', PT = this.prTimes(s), han = this.prHan(s, c);
     const KEYS = ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'], NOW = cityMinutes(c, this.now());
     const nextK = KEYS.find((k) => k !== 'sunrise' && PT[k] > NOW) || 'fajr';
@@ -250,8 +311,8 @@ export class Component extends Base {
     const hTxt = this.prLang() === 'ar' ? (dh === 1 ? 'ساعة' : dh === 2 ? 'ساعتين' : this.prDig(dh) + (dh <= 10 ? ' ساعات' : ' ساعة')) : dh + ' hr';
     const inTxt = X.nextIn + (dh ? hTxt + (dmm ? X.and_ + this.prDig(dmm) + ' ' + X.mn : '') : this.prDig(dmm) + ' ' + X.mn);
     const set = (o) => this.setState(o);
-    const pickCity = (id, src, at) => { const nc = placeById(id); set({ prCityId: id, prAt: at ? Object.assign({ id }, at) : null, prAdj: id === c.id ? s.prAdj : {}, prSrc: src, prLocSet: true, prWhere: false, prCityScr: false, prQ: '', prTr: null, tg: Object.assign({}, tg, { pray: true }) });
-      toast((src === 'gps' ? X.tGps : X.tCity) + this.prCName(nc), 'pray'); };
+    const stopFind = () => { this._find = null; return { prFind: false }; }; // an answer that comes after the person moved on is ignored
+    const pickCity = (id, src, at) => set({ ...stopFind(), prCityId: id, prAt: at ? Object.assign({ id }, at) : null, prAdj: id === c.id ? s.prAdj : {}, prSrc: src, prLocSet: true, prWhere: false, prCityScr: false, prQ: '', prTr: null, tg: Object.assign({}, tg, { pray: true }) });
     const q = this.prNorm(s.prQ);
     const hits = q ? findPlaces(q, (v) => this.prNorm(v)) : this.prD().C.filter((x) => ['makkah', 'cairo', 'dubai', 'istanbul', 'london', 'newyork'].indexOf(x.id) >= 0);
     const radio = (on) => ({ on: on ? 'true' : 'false', rBd: on ? 'var(--acc)' : 'var(--bd)', rDot: on ? 'var(--acc)' : 'transparent', fw: on ? 600 : 400 });
@@ -260,7 +321,7 @@ export class Component extends Base {
     const adj = s.prAdj || {}, anyAdj = Object.keys(adj).some((k) => adj[k]);
     const offIfNew = () => (s.prLocSet ? {} : { tg: Object.assign({}, tg, { pray: false }) });
     const trTo = s.prTr ? placeById(s.prTr.id) : c, swOn = s.prTravel !== false;
-    const sw = { w: this.swipe(() => set(Object.assign({ prWhere: false }, offIfNew()))), m: this.swipe(() => set({ prMeth: false, prMAll: false })), a: this.swipe(() => set({ prAdjO: false })), l: this.swipe(() => set({ langO: false })) };
+    const sw = { w: this.swipe(() => set(Object.assign({ prWhere: false }, stopFind(), offIfNew()))), m: this.swipe(() => set({ prMeth: false, prMAll: false })), a: this.swipe(() => set({ prAdjO: false })), l: this.swipe(() => set({ langO: false })) };
     return {
       prTx: X, prSw: sw, prNextK: nextK, prIc: { fajr: nextK === 'fajr', dhuhr: nextK === 'dhuhr', asr: nextK === 'asr', maghrib: nextK === 'maghrib', isha: nextK === 'isha' },
       prNextLabel: X.names[KEYS.indexOf(nextK)] + ' ' + this.prClock(nextAt), prNextIn: ' · ' + inTxt,
@@ -280,12 +341,13 @@ export class Component extends Base {
       prGrid: KEYS.map((k, i) => { const nx = k === nextK; return { n: X.names[i], t: this.prClock(PT[k]), bg: nx ? 'var(--soft)' : 'var(--bg)', nf: nx ? 'var(--acc)' : 'var(--mut)', fw: nx ? 600 : 400 }; }),
       prByGps: s.prSrc === 'gps', prTravelSwBg: swOn ? 'var(--acc)' : 'var(--bd)', prTravelKnob: swOn ? 'auto' : '3px', prTravelKnobE: swOn ? '3px' : 'auto', prTravelOn: swOn ? 'true' : 'false', prTravelToggle: () => set({ prTravel: !swOn }),
       prWhereOpen: !!s.prWhere, prPickCity: () => set({ prWhere: false, prCityScr: true, prQ: '' }),
-      prUseGps: () => { if (this._loc) return; this._loc = true; const wait = () => { if (!this._loc) return; toast(this.L('نحدّد موقعك…', 'Finding your location…'), 'pray'); setTimeout(wait, 1500); }; wait();
-        locate(true).then((at) => { this._loc = false; pickCity(nearestPlace(at.lat, at.lng, at.tz).id, 'gps', at); }, (e) => { this._loc = false; set({ prWhere: false, prCityScr: true, prQ: '' });
-          toast(e && e.message === 'denied' ? this.L('لم يُسمح بالموقع. اختر مدينتك من القائمة.', 'Location isn’t allowed. Choose your city from the list.') : this.L('تعذّر تحديد الموقع. اختر مدينتك من القائمة.', 'Couldn’t find your location. Choose your city from the list.'), 'remove'); }); },
+      prFind: !!s.prFind, prFindNot: !s.prFind, prFindT: this.L('نحدّد موقعك…', 'Finding your location…'),
+      prUseGps: () => { if (this._find) return; const run = this._find = {}; set({ prFind: true });
+        locate(true).then((at) => { if (this._find === run) pickCity(nearestPlace(at.lat, at.lng, at.tz).id, 'gps', at); }, (e) => { if (this._find !== run) return; set({ ...stopFind(), prWhere: false, prCityScr: true, prQ: '' });
+          this.problem(e && e.message === 'denied' ? this.L('لم يُسمح بالموقع. اختر مدينتك من القائمة.', 'Location isn’t allowed. Choose your city from the list.') : this.L('تعذّر تحديد الموقع. اختر مدينتك من القائمة.', 'Couldn’t find your location. Choose your city from the list.')); }); },
       prTrOpen: !!s.prTr, prTrBody: X.trB1 + this.prCName(trTo) + X.trB2, prTrSub: auto ? X.trS + this.prMName(trTo.m) : '', prTrSubOn: auto && trTo.m !== c.m, prTrSubOff: !(auto && trTo.m !== c.m),
       prTrYes: () => pickCity(trTo.id, 'gps', s.prTr.at), prTrNo: () => set({ prTr: null, prTrSkip: trTo.id }), prTrNoTxt: X.trNo + this.prCName(c),
-      prCityOpen: !!s.prCityScr, closeCity: () => set(Object.assign({ prCityScr: false, prQ: '' }, offIfNew())), prQ: s.prQ || '', prQin: (e) => set({ prQ: e.target.value }),
+      prCityOpen: !!s.prCityScr, closeCity: () => set(Object.assign({ prCityScr: false, prQ: '' }, stopFind(), offIfNew())), prQ: s.prQ || '', prQin: (e) => set({ prQ: e.target.value }),
       prResTitle: q ? X.results : X.suggested, prHasRes: hits.length > 0, prNoRes: !!q && !hits.length,
       prResults: hits.map((x) => ({ n: this.prCName(x), sub: this.prLang() === 'en' ? x.cen : x.car, cur: x.id === c.id ? 'true' : 'false', isCur: x.id === c.id && !!s.prLocSet, fw: x.id === c.id && s.prLocSet ? 600 : 500, pick: () => pickCity(x.id, 'manual') })),
       prMethOpen: !!s.prMeth, closeMeth: () => set({ prMeth: false, prMAll: false }),
@@ -330,7 +392,7 @@ export class Component extends Base {
       return { l, sub, on, op: dis ? 0.45 : 1, swBg: on ? 'var(--acc)' : 'var(--bd)', swSide: on ? 'inset-inline-end' : 'inset-inline-start',
         toggle: () => { if (!dis) this.setState({ tg: Object.assign({}, tg, { [k]: !on }) }); } }; };
     const tgCal = [mkTg('pray', 'مواقيت الصلاة', 'ربط العادات بالصلاة وإظهار الصلاة القادمة'), mkTg('hijri', 'التاريخ الهجري', 'تحت التاريخ، مع سطر عند اقتراب رمضان')];
-    const PV = this.prayVals(s, tg, (m, k) => this.toast(m, k));
+    const PV = this.prayVals(s, tg);
     if (!tg.pray) tgCal[0].toggle = () => { this.setState({ tg: Object.assign({}, tg, { pray: true }) }); if (!s.prLocSet) this.setState({ prWhere: true }); };
     const mt = s.mt || '08:00', et = s.et || '22:00';
     const withTime = (o, k, tm, key, aria) => Object.assign(o, { hasTime: true, tm, tmTxt: this.fmt(tm), tmT: this.ftT(tm), tmP: this.ftP(tm), off: !tg.notif || !tg[k], aria, openTp: () => this.openTp(key, tm, aria) });
@@ -364,7 +426,7 @@ export class Component extends Base {
         isWt: !!wt && !wGold, wGold, wtTxt: wt ? (wn ? this.ar(Math.min(wn, wt)) + ' من ' : 'الهدف ') + this.ar(wt) + ' هذا الأسبوع' : '', wGoldTxt: wGold ? this.ar(wt) + ' من ' + this.ar(wt) + (wRun > 1 ? ' · ' + wkTxt(wRun) : '') : '',
         wtDots: wt ? Array.from({ length: wt }, (_, q) => ({ c: q < wn ? (wGold ? 'var(--gold)' : 'var(--acc)') : 'var(--bd)' })) : [], notWt: !wt || !wGold,
         isCnt: ic, notCnt: !ic && !wGold, cntTxt: ic ? cntSub(day, h) : '', cntFg: d ? 'inherit' : 'var(--ink)', cntW: ic ? Math.min(100, Math.round(cv / h.target * 100)) : 0, plusShow: ic && !d && canLog, seenDone: !canLog && d && !wGold, seenNot: !canLog && !d && !wGold,
-        plusAria: 'أضف إلى ' + nm, openCnt: () => { if (!canLog) return this.toast(day > 0 ? 'لم يأتِ هذا اليوم بعد. يمكنك التسجيل لليوم وأمس فقط' : 'يمكنك التسجيل لليوم وأمس فقط', 'remove'); openCnt(day, h); },
+        plusAria: 'أضف إلى ' + nm, openCnt: () => { if (canLog) openCnt(day, h); },
         openLink: () => openUrl(h.link),
         when: this.whenTxt(h, tg.pray),
         boxBg: d ? 'var(--acc)' : 'transparent', boxBd: d ? 'var(--acc)' : 'var(--bd)',
@@ -376,6 +438,8 @@ export class Component extends Base {
     const nDone = todayList.filter((x) => x.done).length;
     const pct = actDay.length ? Math.round(nDone / actDay.length * 100) : 0;
     const allDay = actDay.length > 0 && nDone === actDay.length;
+    // until the first habit of the day the ring holds the tree with today's bud
+    const bud = day === 0 && actDay.length > 0 && !nDone && !s.wbOn && !this.treeDays().has(this.iso(0));
     // progress: this month and this year, all counted from the real record
     const T0 = this.dt(0), YR = T0.getFullYear(), MO = T0.getMonth(), TD = T0.getDate(), ML = new Date(YR, MO + 1, 0, 12).getDate(), mS0 = 1 - TD;
     const mN = this.months(), dt = (off) => this.dt(off);
@@ -485,7 +549,7 @@ export class Component extends Base {
     const curMode = ed ? (isPrayA(ed.a) ? (tg.pray ? 'p' : 'none') : ed.a) : 'none';
     const edModes = ed ? modesD.map(([k, l]) => { const on = curMode === k; const c = on ? ON : OFF;
       return { l, on, bg: c.bg, fg: c.fg, bd: c.bd, pick: () => {
-        if (k === 'p' && !tg.pray) { this.set({ tg: Object.assign({}, tg, { pray: true }) }); if (!s.prLocSet) this.set({ prWhere: true }); else this.toast('فُعّلت مواقيت الصلاة · ' + this.prCName(this.prCity(s)), 'pray'); }
+        if (k === 'p' && !tg.pray) { this.set({ tg: Object.assign({}, tg, { pray: true }) }); if (!s.prLocSet) this.set({ prWhere: true }); }
         updEd({ a: k === 'p' ? (isPrayA(ed.a) ? ed.a : 'fajr') : k }); } }; }) : [];
     const eo = ed ? this.sOff(ed) : 0;
     const STEPS = [-30, -20, -10, -5, 0, 5, 10, 20, 30];
@@ -595,8 +659,8 @@ export class Component extends Base {
     });
 
     const tabsD = [['today', 'اليوم'], ['prog', 'التقدّم'], ['habits', 'العادات']];
-    const tabs = tabsD.map(([k, l], i) => ({ label: l, cur: tab === k ? 'page' : 'false', i1: i === 0, i2: i === 1, i3: i === 2,
-      fg: tab === k ? 'var(--acc)' : 'var(--mut)', fw: tab === k ? 600 : 400, go: () => this.set({ tab: k, selDay: null, hbOpen: null, ro: false, roDay: null, roMenu: false, tdCmp: false }) }));
+    const tabs = tabsD.map(([k, l], i) => ({ label: l, cur: tab === k ? 'page' : 'false', i1: i === 0, i2: i === 1, i3: i === 2, dot: k !== tab && i === 1 && s.leafSeen !== this.iso(0) && this.treeDays().has(this.iso(0)),
+      fg: tab === k ? 'var(--acc)' : 'var(--mut)', fw: tab === k ? 600 : 400, go: () => this.set({ ...(k === 'prog' ? this.leafSeen() : {}), tab: k, selDay: null, hbOpen: null, ro: false, roDay: null, roMenu: false, tdCmp: false }) }));
     const titles = { today: s.view === 'week' ? (!s.wk ? 'هذا الأسبوع' : s.wk === -1 ? 'الأسبوع الماضي' : s.wk === 1 ? 'الأسبوع القادم' : 'الأسبوع') : 'اليوم', prog: 'التقدّم', habits: 'العادات' };
     const isMonth = (s.seg || 'm') === 'm';
     let sysDark = false;
@@ -604,7 +668,7 @@ export class Component extends Base {
     const darkNow = theme === 'dark' || (theme === 'sys' && sysDark);
     const discardEditor = () => { const snap = s.edSnap || habits, cur = habits, isNew = !snap.some((h) => h.id === s.edit); this.set({ edTgRaw: null, edTgBad: false }); this.set({ habits: snap, edit: null, edSnap: null, linkOpen: false, dnOpen: false, confirmDel: false, tp: null });
         if (cur !== snap) this.toast(isNew ? 'لم تُضف العادة' : 'لم تُحفظ التغييرات', 'remove', () => this.set({ habits: cur })); };
-    const sw = { rm: this.swipe(() => this.set({ rmS: null })), np: this.swipe(() => this.set({ npSh: false, npId: null, npAsk: false, npDen: true, habits: noRemind(habits) })), ws: this.swipe(() => this.set({ wsO: false })), pv: this.swipe(() => this.set({ pvO: false })), ed: this.swipe(discardEditor), lib: this.swipe(() => this.set({ lib: false, libPk: null, libQ: '' })), lt: this.swipe(() => this.set({ letter: false })), bd: this.swipe(() => this.set({ fin: 0 })), tp: this.swipe(() => this.set({ tp: null })), cal: this.swipe(() => this.set({ calOpen: false })), wd: this.swipe(() => this.set({ wdOff: null, pxS: null })), px: this.swipe(() => this.set({ pxS: null, pxSeen: true })), cn: this.swipe(() => this.set({ cnS: null })), yd: this.swipe(() => this.set({ ydS: false, ydSeen: {} })) };
+    const sw = { rm: this.swipe(() => this.set({ rmS: null })), np: this.swipe(() => this.set({ npSh: false, npId: null, npAsk: false, npDen: true, habits: noRemind(habits) })), ws: this.swipe(() => this.set({ wsO: false })), pv: this.swipe(() => this.set({ pvO: false })), ed: this.swipe(discardEditor), lib: this.swipe(() => this.set({ lib: false, libPk: null, libQ: '' })), fd: this.swipe(() => this.set({ fdO: false })), lt: this.swipe(() => this.set({ letter: false })), tr: this.swipe(() => this.set({ trO: false })), bd: this.swipe(() => this.set({ fin: 0 })), tp: this.swipe(() => this.set({ tp: null })), cal: this.swipe(() => this.set({ calOpen: false })), wd: this.swipe(() => this.set({ wdOff: null, pxS: null })), px: this.swipe(() => this.set({ pxS: null, pxSeen: true })), cn: this.swipe(() => this.set({ cnS: null })), yd: this.swipe(() => this.set({ ydS: false, ydSeen: {} })) };
     const HC = [['1', 'أخضر'], ['2', 'أزرق'], ['3', 'بنفسجي'], ['4', 'برتقالي'], ['5', 'وردي'], ['6', 'زيتوني']];
     const hcol = (h) => h.color || (isPrayA(h.a) && tg.pray ? '1' : '2');
     const edColors = ed ? HC.map(([k, l]) => { const on = hcol(ed) === k; return { l, on, c: 'var(--hc' + k + 'f)', ring: on ? '0 0 0 2px var(--bg), 0 0 0 4px var(--hc' + k + 'f)' : 'none', pick: () => updEd({ color: k }) }; }) : [];
@@ -622,11 +686,7 @@ export class Component extends Base {
     const sched = (off, h) => this.onDay(off, h);
     const ORD = ['', 'الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر'];
     const BR = (() => {
-      // the plant's age never goes down: days with at least one logged habit
-      const logged = (o) => loggedSet.has(o), firstLog = loggedMin, age = loggedSet.size;
-      const lv = age >= 365 ? 5 : age >= 100 ? 4 : age >= 30 ? 3 : age >= 7 ? 2 : 1, NX = [[7, 'نبتة صغيرة'], [30, 'نبتة يافعة'], [100, 'شجرة صغيرة'], [365, 'شجرة مزهرة']], nx = NX.find((x) => age < x[0]);
-      const plAgeT = age > 0 ? 'نبتتك عمرها ' + this.dwN(age) : 'نبتتك تبدأ مع أول عادة تسجّلها';
-      const plNextT = (nx ? this.dwN(nx[0] - age) + ' وتصير ' + nx[1] + '. ' : 'نبتتك أزهرت. ') + 'لو غبت لا تذبل، تنتظرك فقط.';
+      const logged = (o) => loggedSet.has(o), firstLog = loggedMin, T = this.treeText(this.treeDays());
       const hr = this.now().getHours(), night = day === 0 && allDay && hr >= 21;
       const tmr = ordFor(active.filter((h) => this.onDay(1, h) && !h.wt), this.wdI(1))[0];
       // the letter is about one month: the current one on its last day, or the month that has just ended
@@ -635,8 +695,8 @@ export class Component extends Base {
       if (s.letter) for (let o = m0; o <= mE; o++) { if (logged(o)) mX++; active.forEach((h) => { if (isDone(o, h)) mCnt[h.id] = (mCnt[h.id] || 0) + 1; }); }
       const mY = mE - m0 + 1, best = active.slice().sort((a, b) => (mCnt[b.id] || 0) - (mCnt[a.id] || 0))[0];
       const f0 = this.dt(firstLog == null ? 0 : firstLog), mIdx = (L0.y - f0.getFullYear()) * 12 + L0.m - f0.getMonth() + 1, ltOrd = ORD[mIdx + 1] || '';
-      return { plFD: this.plantV(1), plWB: this.plantV(2), plLb: this.plantV(2), plPr: this.plantV(lv), plLt: this.plantV(lv), plAgeT, plNextT,
-        ntShow: night, ntTxt: 'نبتتك كبرت يومًا. ' + (tmr ? 'نلتقي غدًا مع ' + tmr.name + '.' : 'نلتقي غدًا.'), bandBg: !canLog ? 'var(--away)' : allDay && !night ? 'var(--gs)' : 'var(--soft)',
+      return { ...T, trShow: !!s.trO, trOpen: () => this.set({ trO: true, lf: false, ...this.leafSeen() }), lfShow: !!s.lf && tab === 'today' && screen === 'app',
+        ntShow: night, ntTxt: T.trGrew + (tmr ? 'نلتقي غدًا مع ' + tmr.name + '.' : 'نلتقي غدًا.'), bandBg: !canLog ? 'var(--away)' : allDay && !night ? 'var(--gs)' : 'var(--soft)',
         ltOpen: !!s.letter, ltClose: () => this.set({ letter: false }), ltTitle: mFirst ? 'شهرك الأول معنا' : this.L('شهر ' + mN[L0.m] + ' معنا', 'Your ' + mN[L0.m]),
         ltBody: 'سجّلت ' + this.dwA(mX) + ' من ' + this.ar(mY) + (best && mCnt[best.id] ? '، وأكثر عادة حافظت عليها «' + best.name + '».' : '.'), ltBtn: ltOrd ? 'أكمل الشهر ' + ltOrd : 'أكمل شهرك القادم' };
     })();
@@ -689,7 +749,7 @@ export class Component extends Base {
     // any day but today: the ring turns into the way back, and a line under it says what day this is
     const awV = (() => { const none = !todayList.length, t0 = WDa[dt(0).getDay()] + ' ' + this.ar(dt(0).getDate());
       const T = day === 1 ? this.L('هذا يوم غد', 'This is tomorrow') : day > 1 ? this.L('هذا يوم قادم', 'This day is ahead') : day === -1 ? this.L('هذا يوم أمس', 'This is yesterday') : firstOff == null || day < firstOff ? this.L('قبل أن تبدأ', 'Before you started') : this.L('هذا يوم مضى', 'This day has passed');
-      const sub = none ? this.L('لا عادات في هذا اليوم', 'No habits on this day') : day === 1 ? this.L('التسجيل يفتح غدًا', 'You can log it tomorrow') : day > 1 ? this.L('التسجيل يفتح في يومه', 'You can log it when it comes') : day === -1 ? this.L('ما زال بإمكانك التسجيل فيه', 'You can still log it') : this.L('للعرض فقط', 'View only');
+      const sub = none ? this.L('لا عادات في هذا اليوم', 'No habits on this day') : day === 1 ? this.L('التسجيل يفتح غدًا', 'You can log it tomorrow') : day > 1 ? this.L('التسجيل يفتح في يومه', 'You can log it when it comes') : day === -1 ? this.L('ما زال بإمكانك التسجيل فيه', 'You can still log it') : this.L('التسجيل لليوم وأمس فقط', 'You can only log today and yesterday');
       return { awN: none || day === 0 || day === -1 ? '' : day > 0 ? nW(actDay.length) : this.L('تمت ' + this.ar(nDone) + ' من ' + this.ar(actDay.length), nDone + ' of ' + actDay.length + ' done'), dayAway: day !== 0, dayHere: day === 0, awT: T, awSub: sub, awA: this.L('عد إلى', 'Back to'), awB: this.L('اليوم', 'Today'), awC: t0, awAria: this.L('عد إلى اليوم، ', 'Back to today, ') + t0,
         awGo: (e) => { const sc = e.currentTarget.closest('.app').querySelector('.sc'); if (sc) sc.scrollTop = 0; this.set({ day: 0, stW: null, tdCmp: false }); },
         prPill: !!tg.pray && day >= 0, prPillA: day === 0 ? PV.prNextAria : this.L('مواقيت ', 'Prayer times, ') + gS(day), prPillT: day === 0 ? PV.prNextLabel : this.L('فجر ' + WDa[dt(day).getDay()], WDa[dt(day).getDay()] + ' Fajr') + ' ' + this.prClock(dayPT.fajr), prPillIn: day === 0 ? PV.prNextIn : '', prPillIc: day === 0 ? PV.prIc : { fajr: true },
@@ -706,7 +766,7 @@ export class Component extends Base {
       else if (st.n === 1 && isDone(0, h)) { let before = false; for (let o = -1; o > -120 && !before; o--) if (sched(o, h) && isDone(o, h)) before = true; r.stk = before ? 'بداية جديدة' : 'بداية موفقة'; }
       r.stkOn = !!r.stk; r.stkSh = r.stkOn && st.n >= 2 && st.pOff != null && st.pOff >= -7;
       r.openSh = (e) => { if (e && e.stopPropagation) e.stopPropagation(); this.set({ pxS: { id: h.id, off: st.pOff } }); }; });
-    todayList.forEach((r) => { r.tap = () => { if (r.locked) return this.toast(day > 0 ? 'لم يأتِ هذا اليوم بعد. يمكنك التسجيل لليوم وأمس فقط' : 'يمكنك التسجيل لليوم وأمس فقط', 'remove'); if (r.isCnt && !r.wGold) r.openCnt(); else r.toggle(); }; r.key = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); r.tap(); } };
+    todayList.forEach((r) => { r.tap = () => { if (r.locked) return; if (r.isCnt && !r.wGold) r.openCnt(); else r.toggle(); }; r.key = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); r.tap(); } };
       r.openLink0 = r.openLink; r.openLink = (e) => { if (e && e.stopPropagation) e.stopPropagation(); r.openLink0(); };
       if (r.cls === 'hjust' && r.stkOn && r.stkN >= 2) r.stk = (r.stkN === 2 ? 'يوم' : this.ar(r.stkN - 1)) + ' ← ' + r.stk; });
     // a finished row stays in its own slot (hidden) so the rows around it keep their place while it moves
@@ -789,20 +849,22 @@ export class Component extends Base {
       return mkIns(Y.y0, this.L('أبرز ما في عامك', 'Highlight of your year'), (tops.length > 1 ? nHab(tops.length) : strong.name) + this.L('، ', ', ') + nOf(strong), 'أقوى عاداتك هذا العام', tops.length > 1 ? tops.map((x) => x.name) : [], 'gold', rows, m0 == null ? '' : mN[m0], this.L('الآن', 'Now'), this.L('مقارنة بأول شهر لك هذا العام', 'Compared with your first month this year')); });
     return {
       wbShow: !!s.wbOn && day === 0 && view === 'day' && habits.some((h) => !h.forever), noWb: (day === 0 || todayList.length > 0) && !(s.wbOn && day === 0 && view === 'day' && habits.some((h) => !h.forever)), ydPillShow: ydShow && !(s.wbOn && day === 0),
-      wbTxt: 'نبتتك ما زالت هنا. ابدأ من اليوم بعادة واحدة.',
+      wbTxt: BR.trWait,
       wbStart: (e) => { const sc = e && e.currentTarget && e.currentTarget.closest('.sc'); this.set({ wbOn: false }); setTimeout(() => { const r = sc && [...sc.querySelectorAll('.hrow')].find((x) => x.offsetParent); if (r) { r.scrollIntoView({ behavior: this.lessMotion() ? 'auto' : 'smooth', block: 'center' }); try { r.focus({ preventScroll: true }); } catch (x) {} } }, 60); },
       wbYd: () => this.set({ wbOn: false, ydS: true, ydSeen: {}, ydHide: false }),
-      fdList: (() => { const row = (n, sub, i, on, tap, got) => ({ n, sub, on: on ? 'true' : 'false', tap, got, sep: i ? '1px solid var(--sur2)' : '0', bg: on ? 'var(--soft)' : 'transparent', cbg: on ? 'var(--acc)' : 'var(--soft)', cfg: on ? 'var(--acct)' : 'var(--acc)', oP: on ? 0 : 1, oC: on ? 1 : 0 });
-        const F = [{ n: 'أذكار الصباح', h: { a: tg.pray ? 'fajr' : 'none', off: 20, remind: !!tg.pray } }, { n: 'شرب ٨ أكواب ماء', h: { a: 'none', kind: 'count', target: 8, remind: false } }, { n: 'قراءة ١٠ صفحات', h: { a: 'none', remind: false } }, { n: 'مشي ٢٠ دقيقة', h: { a: 't', tm: '17:00', remind: true } }];
-        return F.map((f, i) => { const h = Object.assign({ id: 'fd' + i + '_' + Date.now(), name: f.n, kind: 'once', target: 0, since: this.iso(0), off: 0, tm: '20:00', days: [1, 1, 1, 1, 1, 1, 1], ramadan: false, forever: false }, f.h);
-          const got = habits.find((x) => !x.forever && (x.id.indexOf('fd' + i + '_') === 0 || x.name === f.n));
-          return row(f.n, this.whenTxt(got || h, tg.pray), i, got, () => this.set(got ? { habits: habits.filter((x) => x !== got) } : { fdM: true, habits: habits.concat([Object.assign({}, h, { id: 'fd' + i + '_' + Date.now() })]) }), got); })
-          .concat(null).reduce((l, r) => { if (r) { l.push(r); return l; } const used = l.map((x) => x.got); // habits added from the library or written by hand join the list, already chosen
-            return l.concat(habits.filter((x) => !x.forever && used.indexOf(x) < 0).map((x) => row(x.name, this.whenTxt(x, tg.pray), 1, x, () => { this.set({ habits: habits.filter((y) => y !== x) }); this.toast('أُزيلت: ' + x.name, 'remove', () => this.set({ habits })); }, x))); }, []); })(),
-      ...(() => { const n = habits.filter((h) => !h.forever).length, open = !n || !!s.fdM;
-        return { fdShow: open, fdHide: !open, fdNone: !n, fdAny: n > 0, fdGoT: 'ابدأ يومك ' + (n > 2 ? 'بـ' : 'ب') + nWa(n),
-          fdGo: () => this.set({ fdM: false, habits: habits.map((h) => h.since == null ? Object.assign({}, h, { since: this.iso(0) }) : h) }),
-          fdLib: () => this.set({ fdM: true, lib: true, libPk: null, libSel: {} }) }; })(),
+      // the first day: the goal and one button. The habits are picked in a sheet, as a draft (fdP) until its button adds them all at once.
+      ...(() => { const open = !habits.some((h) => !h.forever), P = s.fdP || {};
+        if (!open) return { fdShow: false, fdHide: true, fdSheet: false, fdGoal: false, fdList: [], fdBtn: '', fdOpen: () => {}, fdAdd: () => {}, fdNo: true, fdAddT: '', fdAbg: '', fdAfg: '' };
+        const L = []; allPk.forEach((p) => p.items.forEach((it, i) => { if (it.fd) L.push({ p, i, k: p.id + i, it: Object.assign({}, it, it.fdo) }); }));
+        L.sort((x, y) => x.it.fd - y.it.fd);
+        const pick = L.filter((x) => P[x.k]), n = pick.length;
+        const sub = (it) => it.fds || (it.a !== 'none' ? (it.off < 0 ? this.L('قبل ', 'Before ') : this.L('بعد ', 'After ')) + this.anchorName(it.a) : it.k === 'count' ? this.L(this.ar(it.tg) + ' مرة', it.tg + ' times') : 'أي وقت');
+        return { fdShow: true, fdHide: false, fdSheet: !!s.fdO, fdGoal: !this.treeDays().size, fdBtn: n ? this.L('أكمل اختيارك', 'Finish choosing') : this.L('اختر عاداتك الأولى', 'Choose your first habits'), fdOpen: () => this.set({ fdO: true }),
+          fdList: L.map((x, j) => { const on = !!P[x.k]; return { n: x.it.n, sub: sub(x.it), on, sep: j ? '1px solid var(--sur2)' : '0', bg: on ? 'var(--soft)' : 'transparent', boxBg: on ? 'var(--acc)' : 'transparent', boxBd: on ? 'var(--acc)' : 'var(--bd)', tap: () => this.set({ fdP: Object.assign({}, P, { [x.k]: !on }) }) }; }),
+          fdNo: !n, fdAbg: n ? 'var(--acc)' : 'var(--sur2)', fdAfg: n ? 'var(--acct)' : 'var(--mut)', fdAddT: n ? this.L('أضف ' + nWa(n) + ' وابدأ', 'Add ' + nWa(n) + ' and start') : this.L('اختر عادة واحدة على الأقل', 'Choose at least one habit'),
+          fdAdd: () => { if (!n) return; const at = Date.now(), add = pick.map((x) => this.pkHabit(x.p, x.it, x.i, x.k + 'x' + at)), pray = add.some((h) => h.a !== 'none') && !tg.pray;
+            this.set({ habits: habits.concat(add), fdP: {}, fdO: false, ...(pray ? { tg: Object.assign({}, tg, { pray: true }), ...(s.prLocSet ? {} : { prWhere: true }) } : {}) });
+            this.toast(this.L('أُضيفت ' + nW(n), 'Added ' + nWa(n)), 'ok', () => this.set({ habits, fdP: P, ...(this.state.prLocSet ? {} : { tg, prWhere: false }) })); } }; })(),
       todayPend: tPend, todayDone: tDone, hasPend: nPend > 0, hasDoneG: tDone.length > 0, dgOpen, dgRot: dgOpen ? 180 : 0, dgNTxt: this.ar(tDone.length), dgT: day === 0 ? 'أنجزتها اليوم' : day === -1 ? 'أنجزتها أمس' : 'أنجزتها', dgToggle: () => this.set({ dgClosed: dgOpen }),
       discardEditor, sw, wkHd: dlR.map((l) => ({ l })),
       roOn: !!s.ro, roOff: !s.ro, roLabel: s.ro ? 'تم' : 'ترتيب', roBg: s.ro ? 'var(--acc)' : 'var(--sur)', roFg: s.ro ? 'var(--acct)' : 'var(--ink)', roBd: s.ro ? '0' : '1px solid var(--bd)',
@@ -816,7 +878,7 @@ export class Component extends Base {
           rdSw: () => { if (!rdIsDay) return; if (rdCust) return this.set({ roConf: true }); this.set({ dayOrd: Object.assign({}, dOrd, { [rd]: vis0.map((h) => h.id) }) }); },
           roConf: !!s.roConf, stopP: (e) => e.stopPropagation(), rdConfT: 'إعادة ' + nm + ' إلى الترتيب الأساسي؟',
           rdConfNo: () => this.set({ roConf: false }),
-          rdConfYes: () => { const n = Object.assign({}, dOrd); delete n[rd]; this.set({ dayOrd: n, roConf: false }); this.toast('عاد ' + nm + ' إلى الترتيب الأساسي', 'ok'); },
+          rdConfYes: () => { const n = Object.assign({}, dOrd); delete n[rd]; this.set({ dayOrd: n, roConf: false }); },
           rdItems: ['b', 0, 1, 2, 3, 4, 5, 6].map((v, i) => { const on = v === rd, c = v !== 'b' && !!dOrd[v];
             return { n: v === 'b' ? 'الأساسي' : DN[v], on, sep: i === 1, ck: on ? '✓' : '', bg: on ? 'var(--soft)' : 'transparent', fg: on ? 'var(--acc)' : 'var(--ink)', fw: on ? 700 : 500,
               cust: c, base: v === 'b', pick: pick(v) }; }) }; })(),
@@ -843,11 +905,11 @@ export class Component extends Base {
       accList: [['teal', 'تيل', '#0f766e'], ['berry', 'توتي', '#a83f63'], ['blue', 'أزرق بحري', '#1f6aa5'], ['char', 'فحمي', '#3a4450']].map(([k, l, c]) => { const on = (s.acc || 'teal') === k; return { l, on, c, ring: on ? '0 0 0 2px var(--sur), 0 0 0 4px ' + c : 'none', pick: () => this.set({ acc: k }) }; }),
       accName: ({ teal: 'تيل', berry: 'توتي', blue: 'أزرق بحري', char: 'فحمي' })[s.acc || 'teal'],
       isSplash: screen === 'splash' || !!s.locked, spSkip: () => { if (s.locked) return this.props.onLocked(); clearTimeout(this._spT); this._spT = null; this.set({ screen: s.onb ? 'app' : 'welcome' }); }, appNm: 'تمّت', nbDone: 'تمّت', isWelcome: screen === 'welcome', isApp: screen === 'app' && !s.locked,
-      goPacks: () => this.set({ onb: true, screen: 'app', tab: 'today', fdM: true }),
+      goPacks: () => this.set({ onb: true, screen: 'app', tab: 'today' }),
       title: titles[tab], openSettings: () => this.set({ settings: true }),
       isToday: tab === 'today', isProg: tab === 'prog', isHabits: tab === 'habits',
       ...awV, selHijri: this.hijri(selD - TD),
-      mdN: this.ar(nDone), mdMini: allDay ? '★' : nDone ? this.ar(nDone) : '', dayNum: !allDay && nDone > 0, dayZero: !allDay && !nDone, mdZ: !actDay.length ? 'يوم راحة' : 'ابدأ يومك', mdDeg: Math.round(pct * 3.6), mdCol: allDay ? 'var(--gold)' : 'var(--acc)', mdSub: allDay ? 'أتممت يومك' : !actDay.length ? 'بلا عادات' : !nDone ? nW(actDay.length) + (day === 0 ? ' اليوم' : '') : 'من ' + this.ar(actDay.length) + ' · باقي ' + this.ar(actDay.length - nDone), mdSubFg: allDay ? 'var(--gi)' : 'var(--mut)', mdSubW: allDay ? 700 : 400, mdSubMw: allDay ? '66px' : '80px',
+      mdN: this.ar(nDone), mdMini: allDay ? '★' : nDone ? this.ar(nDone) : '', dayNum: !allDay && nDone > 0, dayBud: bud, noBud: !bud, dayZero: !allDay && !nDone && !bud, mdZ: !actDay.length ? 'يوم راحة' : 'ابدأ يومك', mdDeg: Math.round(pct * 3.6), mdCol: allDay ? 'var(--gold)' : 'var(--acc)', mdSub: allDay ? 'أتممت يومك' : !actDay.length ? 'بلا عادات' : !nDone ? nW(actDay.length) + (day === 0 ? ' اليوم' : '') : 'من ' + this.ar(actDay.length) + ' · باقي ' + this.ar(actDay.length - nDone), mdSubFg: allDay ? 'var(--gi)' : 'var(--mut)', mdSubW: allDay ? 700 : 400, mdSubMw: allDay ? '66px' : '80px',
       mdAria: allDay ? 'أتممت يومك، ' + this.ar(nDone) + ' من ' + this.ar(actDay.length) : this.ar(nDone) + ' من ' + this.ar(actDay.length) + ' أُنجزت، باقي ' + this.ar(actDay.length - nDone),
       secTitle: day === 0 ? 'عاداتك اليوم' : 'عادات هذا اليوم', leftHere: canLog, leftAway: !canLog, leftN: allDay ? 'كلها تمت' : !actDay.length ? '' : 'باقي ' + this.ar(actDay.length - nDone),
       dayAll: allDay,
@@ -868,8 +930,7 @@ export class Component extends Base {
         const stepsFor = (tgt, st) => st && st < tgt && tgt % st === 0 ? [st] : [1].concat(tgt > 10 ? [10] : [], tgt > 400 ? [50] : [], tgt > 800 ? [100] : []); // never offer a step as big as the target
         const cs = s.cnS, ch = cs ? habits.find((x) => x.id === cs.id) : null, coff = cs ? cs.off : 0, cv = ch ? cntOf(coff, ch) : 0;
         const close = () => this.set({ cnS: null, ctOn: false, cnTxt: '', cnOver: false });
-        const okT = coff === -1 ? 'تمت لأمس: ' : 'تمت: ';
-        const finish = (delay) => { const nm = ch.name; clearTimeout(this._cnFin); this._cnFin = setTimeout(() => { const c = this.state.cnS; if (c && c.id === ch.id && c.off === coff) close(); this.markJust(ch.id, coff); this.toast(okT + nm, 'ok'); }, delay); }; // closes only the sheet it belongs to
+        const finish = (delay) => { clearTimeout(this._cnFin); this._cnFin = setTimeout(() => { const c = this.state.cnS; if (c && c.id === ch.id && c.off === coff) close(); this.markJust(ch.id, coff); }, delay); }; // closes only the sheet it belongs to
         const typed = String(s.cnTxt || ''), typedN = parseInt(typed, 10);
         const edge = () => { let S = null; return { ts: (e) => { const r = e.currentTarget.getBoundingClientRect(), x = e.touches[0].clientX; S = (x - r.left < 28 || r.right - x < 28) ? { x, y: e.touches[0].clientY, l: x - r.left < 28 } : null; },
           tm: (e) => { if (!S) return; const dx = e.touches[0].clientX - S.x; if (Math.abs(e.touches[0].clientY - S.y) < 60 && (S.l ? dx : -dx) > 70) { S = null; this._ctSkip = true; close(); } }, te: () => { S = null; } }; };
@@ -890,7 +951,7 @@ export class Component extends Base {
           cnInput: typed, cnTypeIn: (e) => { const d = this.en(e.target.value).replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '').slice(0, 6); this.set({ cnTxt: d, cnOver: false }); },
           cnTypeKey: (e) => { if (e.key === 'Enter') { e.preventDefault && e.preventDefault(); typeGo(); } }, cnTypeGo: typeGo, cnTypeOff: !typed, cnTypeOp: typed ? 1 : 0.45, cnOverShow: !!ch && !!s.cnOver, cnOverTxt: ch ? 'أكبر عدد ممكن هو ' + this.ar(ch.target) + '. اكتب رقمًا أصغر.' : '',
           cnDone: !!ch && cv >= ch.target, cnNotDone: !ch || cv < ch.target, cnPh: ch && cv >= ch.target ? 'صحّح العدد إن لزم' : 'اكتب العدد بنفسك',
-          cnAllTxt: 'أكملت الكل', cnAllAria: ch ? 'أكملت الكل، ' + this.ar(ch.target) : '', cnAll: () => { if (!ch) return; setCnt(coff, ch, Math.max(cv, ch.target)); close(); this.markJust(ch.id, coff); this.toast(okT + ch.name, 'ok'); },
+          cnAllTxt: 'أكملت الكل', cnAllAria: ch ? 'أكملت الكل، ' + this.ar(ch.target) : '', cnAll: () => { if (!ch) return; setCnt(coff, ch, Math.max(cv, ch.target)); close(); this.markJust(ch.id, coff); },
           cnCount: () => this.set({ ctOn: true }), cnCanCount: !!ch && !ch.step,
           ctDeg: ch ? Math.round(Math.min(1, cv / ch.target) * 360) : 0, ctOf: ch ? (cv ? 'من ' : 'الهدف ') + this.ar(ch.target) : '', ctPop: s.ctPop ? 'ctpop' : 'ctpop2',
           ctHint: ch && cv >= ch.target ? 'وصلت للهدف، أحسنت' : 'المس الشاشة للعدّ',
@@ -910,7 +971,7 @@ export class Component extends Base {
           libAddQ: () => { const id = 'n' + Date.now(); this.set({ lib: false, libPk: null, libQ: '', habits: habits.concat([{ id, name: raw, kind: 'once', target: 0, since: this.iso(0), a: 't', tm: '20:00', remind: true, days: [1, 1, 1, 1, 1, 1, 1], ramadan: false, forever: false }]), edit: id, edSnap: habits }); },
           libRes: res.map((r, j) => ({ n: r.it.n, sub: r.p.name, sep: j ? '1px solid var(--sur2)' : '0', aria: 'أضف ' + r.it.n,
             add: () => { const h = Object.assign(this.pkHabit(r.p, r.it, r.i, 'q' + Date.now()), { since: this.iso(0) }); const np = h.a !== 't' && h.a !== 'none' && !tg.pray; this.set({ habits: habits.concat([h]), libQ: '', ...(np ? { tg: Object.assign({}, tg, { pray: true }), ...(s.prLocSet ? {} : { prWhere: true }) } : {}) }); this.toast('أُضيفت: ' + r.it.n, 'ok', () => this.set({ habits })); } })) }; })(),
-      libNew: () => { const id = 'n' + Date.now(); this.set({ lib: false, libPk: null, habits: habits.concat([{ id, name: 'عادة جديدة', kind: 'once', target: 0, since: this.iso(0), a: 't', tm: '20:00', remind: true, days: [1, 1, 1, 1, 1, 1, 1], ramadan: false, forever: false }]), edit: id, edSnap: habits }); }, fdNew: () => { const id = 'n' + Date.now(); this.set({ fdM: true, lib: false, libPk: null, habits: habits.concat([{ id, name: 'عادة جديدة', kind: 'once', target: 0, since: this.iso(0), a: 't', tm: '20:00', remind: true, days: [1, 1, 1, 1, 1, 1, 1], ramadan: false, forever: false }]), edit: id, edSnap: habits }); }, closeLib: () => this.set({ lib: false, libPk: null }), showLib: !!s.lib, lib, ...libPkV,
+      libNew: () => { const id = 'n' + Date.now(); this.set({ lib: false, libPk: null, habits: habits.concat([{ id, name: 'عادة جديدة', kind: 'once', target: 0, since: this.iso(0), a: 't', tm: '20:00', remind: true, days: [1, 1, 1, 1, 1, 1, 1], ramadan: false, forever: false }]), edit: id, edSnap: habits }); }, closeLib: () => this.set({ lib: false, libPk: null }), showLib: !!s.lib, lib, ...libPkV,
       mtTxt: this.fmt(mt), etTxt: this.fmt(et), mtT: this.ftT(mt), mtP: this.ftP(mt), etT: this.ftT(et), etP: this.ftP(et), openMt: () => this.openTp('mt', mt, 'تذكير الصباح'), openEt: () => this.openTp('et', et, 'تذكير آخر اليوم'),
       tpOpen: !!tp, tpTitle: tp ? tp.title : '', tpPreview: tp ? this.ar(tp.h) + ':' + (tp.m < 10 ? '٠' : '') + this.ar(tp.m) : '',
       tpAp: tp ? [[false, 'ص'], [true, 'م']].map(([v, l]) => ({ l, on: tp.pm === v, bg: tp.pm === v ? 'var(--acc)' : 'transparent', fg: tp.pm === v ? 'var(--acct)' : 'var(--ink)', pick: () => this.set({ tp: Object.assign({}, tp, { pm: v }) }) })) : [],
@@ -951,14 +1012,13 @@ export class Component extends Base {
           rmNote: m === 'none' ? 'هذه العادة في أي وقت. لتغيير ساعة الإشعار افتح «تعديل».' : 'الإشعار يأتي في وقت العادة نفسه. لتغيير الوقت افتح «تعديل».',
           rmTog: () => this.set({ rmS: { id: h.id, on: !on } }), rmClose: close,
           rmSave: () => { if (on === !!h.remind) return close(); const ask = on && tg.notif && (s.npAsk || s.npDen);
-            this.set({ rmS: null, habits: habits.map((x) => x.id === h.id ? Object.assign({}, x, { remind: on }) : x), npSh: ask, npId: ask ? h.id : null });
-            if (!ask) this.toast((on ? 'شغّلت تذكير: ' : 'أوقفت تذكير: ') + h.name, on ? 'ok' : 'remove', () => this.set({ habits })); } }; })(),
+            this.set({ rmS: null, habits: habits.map((x) => x.id === h.id ? Object.assign({}, x, { remind: on }) : x), npSh: ask, npId: ask ? h.id : null }); } }; })(),
       ...(() => { const h = s.finS && habits.find((x) => x.id === s.finS); if (!h) return { finOpen: false };
         return { finOpen: true, finAsk: 'أنهيت «' + h.name + '»؟', finNo: () => this.set({ finS: null }),
           finYes: () => { this.set({ finS: null, hbOpen: null, edit: null, edTgRaw: null, edTgBad: false, linkOpen: false, dnOpen: false, habits: habits.map((x) => x.id === h.id ? Object.assign({}, x, { forever: true, foreverOn: this.iso(0) }) : x) });
             this.toast('أنهيت: ' + h.name, 'done', () => this.set({ habits })); } }; })(),
-      npShYes: () => { this.set({ npSh: false, npId: null, npAsk: false }); askToNotify().then((ok) => { if (ok) { this.set({ npDen: false }); return this.toast('سمحت بالتنبيهات', 'ok'); }
-        this.set({ npDen: true, habits: noRemind(this.state.habits) }); this.toast('اسمح بالتنبيهات من إعدادات الهاتف أولًا', 'remove'); }); },
+      npShYes: () => { this.set({ npSh: false, npId: null, npAsk: false }); askToNotify().then((ok) => { if (ok) return this.set({ npDen: false });
+        this.set({ npDen: true, habits: noRemind(this.state.habits) }); this.problem('اسمح بالتنبيهات من إعدادات الهاتف أولًا'); }); },
       npAllow: openNotifySettings,
       npShNo: () => { this.set({ npSh: false, npId: null, npAsk: false, npDen: true, habits: noRemind(habits) }); },
       edRemNeedsTime: !!(ed && ed.remind && tg.notif && curMode === 'none'), edRtmT: this.ftT(ed && ed.rtm || '20:00'), edRtmP: this.ftP(ed && ed.rtm || '20:00'),
@@ -970,22 +1030,22 @@ export class Component extends Base {
       edForever: () => this.set({ finS: s.edit }),
       closeEditor: () => { const n = parseInt(s.edTgRaw, 10); if (s.edTgRaw != null && n > 10000) return this.set({ edTgBad: true }); this.set({ edit: null, linkOpen: false, dnOpen: false, confirmDel: false, edTgRaw: null, edTgBad: false }); },
       showBackup: !!s.backup, openBackup: () => this.set({ backup: true }), closeBackup: () => this.set({ backup: false }),
-      autoOn: s.auto !== false, autoBg: s.auto !== false ? 'var(--acc)' : 'var(--bd)', autoSide: s.auto !== false ? 'inset-inline-end' : 'inset-inline-start', toggleAuto: () => { const on = s.auto === false; if (!on) return this.set({ auto: false }); const data = { format: 'habits-backup', version: 1, habits, done, cnt, dayOrd: s.dayOrd || {} };
-        this.set({ auto: true, bks: [this.snapBk(data, JSON.stringify(data, null, 2).length, true)].concat(s.bks || []).slice(0, 10) }); this.toast('حُفظت أول نسخة تلقائية، والتالية يوم الجمعة', 'ok'); },
+      autoOn: s.auto !== false, autoBg: s.auto !== false ? 'var(--acc)' : 'var(--bd)', autoSide: s.auto !== false ? 'inset-inline-end' : 'inset-inline-start', toggleAuto: () => { const on = s.auto === false; if (!on) return this.set({ auto: false }); const data = this.backupData(habits, done, cnt);
+        this.set({ auto: true, bks: [this.snapBk(data, JSON.stringify(data, null, 2).length, true)].concat(s.bks || []).slice(0, 10) }); },
       backups: (s.bks || []).map((b, i) => { const d = new Date(b.at), now = new Date(), same = d.toDateString() === now.toDateString(), WDn = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'], MNn = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
         const hh = d.getHours(), tm = this.ar(hh % 12 || 12) + ':' + (d.getMinutes() < 10 ? this.ar(0) : '') + this.ar(d.getMinutes()) + (hh < 12 ? ' ص' : ' م');
         return { t: same ? 'اليوم ' + tm : WDn[d.getDay()] + ' ' + this.ar(d.getDate()) + ' ' + MNn[d.getMonth()] + ' · ' + tm, sub: (b.auto ? 'نسخة تلقائية' : 'نسخة يدوية') + ' · ' + nW(b.data.habits.length) + ' · ' + this.ar(Math.max(0.1, b.size / 1024).toFixed(1)) + ' ك.ب', sep: i ? '1px solid var(--bd)' : '0',
-          restore: () => { if (!habits.some((h) => !h.forever)) { this.set({ fdM: false, habits: b.data.habits, done: b.data.done, cnt: b.data.cnt, dayOrd: b.data.dayOrd }); return this.toast('تمت الاستعادة: ' + nW(b.data.habits.length), 'ok', () => this.set({ habits, done, cnt })); }
+          restore: () => { if (!habits.some((h) => !h.forever)) { this.set({ habits: b.data.habits, done: b.data.done, cnt: b.data.cnt, dayOrd: b.data.dayOrd, grown: b.data.grown || {} }); return this.toast('تمت الاستعادة: ' + nW(b.data.habits.length), 'ok', () => this.set({ habits, done, cnt, grown: s.grown })); }
             this.set({ imp: { name: (same ? 'اليوم ' + tm : WDn[d.getDay()] + ' ' + this.ar(d.getDate()) + ' ' + MNn[d.getMonth()]), ok: true, n: b.data.habits.length, data: b.data } }); } }; }),
       bkNone: !(s.bks || []).length,
       doExport: () => { const d = new Date(), pad = (x) => (x < 10 ? '0' : '') + x, fn = 'tammat-' + d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '.json';
         const data = this.backupData(habits, done, cnt), txt = JSON.stringify(data, null, 2);
         saveFile(fn, txt).then((where) => { this.set({ bks: [this.snapBk(data, txt.length, false)].concat(this.state.bks || []).slice(0, 10) });
-          this.toast(where === 'documents' ? this.L('حُفظ في ملفات الهاتف: Documents/Tammat', 'Saved to your phone: Documents/Tammat') : 'حُفظ الملف: ' + fn, 'ok'); }, () => this.toast('تعذّر حفظ الملف. حاول مرة أخرى.', 'del')); },
+          this.toast(where === 'documents' ? this.L('حُفظ في ملفات الهاتف: Documents/Tammat', 'Saved to your phone: Documents/Tammat') : 'حُفظ الملف: ' + fn, 'ok'); }, () => this.problem('تعذّر حفظ الملف. حاول مرة أخرى.', 'del')); },
       onImport: (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
         const rd = new FileReader(); rd.onload = () => { const data = this.parseBackup(rd.result);
           if (!data) return this.set({ imp: { name: f.name, ok: false, n: 0 } });
-          if (!habits.some((h) => !h.forever)) { this.set(Object.assign({}, data.settings, { fdM: false, habits: data.habits, done: data.done, cnt: data.cnt, dayOrd: data.dayOrd })); return this.toast('تمت الاستعادة: ' + nW(data.habits.length), 'ok', () => this.set(Object.assign({}, oldSet, { habits, done, cnt }))); }
+          if (!habits.some((h) => !h.forever)) { this.set(Object.assign({}, data.settings, { habits: data.habits, done: data.done, cnt: data.cnt, dayOrd: data.dayOrd, grown: data.grown })); return this.toast('تمت الاستعادة: ' + nW(data.habits.length), 'ok', () => this.set(Object.assign({}, oldSet, { habits, done, cnt, grown: s.grown }))); }
           this.set({ imp: { name: f.name, ok: true, n: data.habits.length, data } }); }; rd.onerror = () => this.set({ imp: { name: f.name, ok: false, n: 0 } }); rd.readAsText(f); },
       hasImp: !!s.imp, impOk: !!(s.imp && s.imp.ok), impBad: !!(s.imp && !s.imp.ok), impName: s.imp ? s.imp.name : '',
       impTitle: s.imp && s.imp.ok ? 'استيراد هذه النسخة؟' : 'تعذّر قراءة الملف',
@@ -993,17 +1053,17 @@ export class Component extends Base {
       impMergeL: 'دمج العادات', impRepL: 'استبدال عاداتي بالملف',
       impIcBg: s.imp && !s.imp.ok ? '#fbe4df' : 'var(--soft)', impIc: s.imp && !s.imp.ok ? '#b3261e' : 'var(--acc)',
       impMerge: () => { const I = s.imp, D = I && I.data; if (!D) return this.set({ imp: null }); const m = this.mergeIn({ habits, done, cnt }, D);
-        this.set({ imp: null, fdM: false, habits: m.habits, done: m.done, cnt: m.cnt });
-        this.toast(m.added ? 'دُمجت ' + nW(m.added) + ' جديدة مع عاداتك' : 'دُمج السجل، ولا عادات جديدة', 'ok', () => this.set({ habits, done, cnt })); },
+        this.set({ imp: null, habits: m.habits, done: m.done, cnt: m.cnt, grown: Object.assign({}, s.grown, D.grown) });
+        this.toast(m.added ? 'دُمجت ' + nW(m.added) + ' جديدة مع عاداتك' : 'دُمج السجل، ولا عادات جديدة', 'ok', () => this.set({ habits, done, cnt, grown: s.grown })); },
       impReplace: () => { const I = s.imp, D = I && I.data; if (!D) return this.set({ imp: null });
-        this.set(Object.assign({}, D.settings, { imp: null, fdM: false, habits: D.habits, done: D.done, cnt: D.cnt, dayOrd: D.dayOrd || {} }));
-        this.toast('استُبدلت عاداتك بالملف', 'ok', () => this.set(Object.assign({}, oldSet, { habits, done, cnt, dayOrd: s.dayOrd }))); },
+        this.set(Object.assign({}, D.settings, { imp: null, habits: D.habits, done: D.done, cnt: D.cnt, dayOrd: D.dayOrd || {}, grown: D.grown || {} }));
+        this.toast('استُبدلت عاداتك بالملف', 'ok', () => this.set(Object.assign({}, oldSet, { habits, done, cnt, dayOrd: s.dayOrd, grown: s.grown }))); },
       impCancel: () => this.set({ imp: null }),
       bkHT: 'عاداتك محفوظة على هاتفك', bkHS: this.L('احفظ نسخة في ملفات الهاتف أيضًا، فهي تبقى معك لو غيّرت الهاتف', 'Save a copy to your files too, so it stays with you if you change phones'),
       showSettings: !!s.settings, closeSettings: () => this.set({ settings: false }), isDarkNow: darkNow, isLightNow: !darkNow, themeAria: darkNow ? 'الوضع الفاتح' : 'الوضع الغامق', flipTheme: () => this.set({ theme: darkNow ? 'light' : 'dark' }),
       showFin: !!F, bT: F ? this.L('أنهيت: ', 'Finished: ') + F.name : '', bD: F ? F.d : '', closeFin: () => this.set({ fin: 0 }),
       ...PV, ...this.setVals(s), ...BR, fNotif: FEATURES.notif, langOpen: !!s.langO, lgAr: this.prLang() === 'ar', lgEn: this.prLang() !== 'ar', lgArN: '\u0627\u0644\u0639\u0631\u0628\u064a\u0629', lgCur: this.prLang() === 'ar' ? '\u0627\u0644\u0639\u0631\u0628\u064a\u0629' : 'English', setAr: () => this.setLang('ar'), setEn: () => this.setLang('en'), appVer: this.prDig(VERSION), openLang: () => this.set({ langO: true }), closeLang: () => this.set({ langO: false }),
-      tabs, hasPray: !!tg.pray, showHijri: !!tg.hijri, ...(() => { let n = 0; if (tg.hijri && day === 0 && this.hMonOf(0) !== 9) for (let q = 1; q <= 30 && !n; q++) if (this.hMonOf(q) === 9) n = q; return { showRam: n > 0, ramT: n === 1 ? 'رمضان غدًا، بإذن الله' : 'رمضان بعد ' + this.dwA(n) + ' تقريبًا' }; })(), tgCal, tgNotif, toastB: s.backup || s.lib || s.edit != null || s.fin || s.settings || s.prOpen || s.prCityScr || screen !== 'app' ? 28 : 96, hasToast: !!s.toast, tkOk: s.tk === 'ok', tkDel: s.tk === 'del', tkRemove: s.tk === 'remove', tkDone: s.tk === 'done', tkLink: s.tk === 'link', tkShare: s.tk === 'share', tkPray: s.tk === 'pray',
+      tabs, hasPray: !!tg.pray, showHijri: !!tg.hijri, ...(() => { let n = 0; if (tg.hijri && day === 0 && this.hMonOf(0) !== 9) for (let q = 1; q <= 30 && !n; q++) if (this.hMonOf(q) === 9) n = q; return { showRam: n > 0, ramT: n === 1 ? 'رمضان غدًا، بإذن الله' : 'رمضان بعد ' + this.dwA(n) + ' تقريبًا' }; })(), tgCal, tgNotif, toastB: s.prWhere ? 12 : s.backup || s.lib || s.edit != null || s.fin || s.settings || s.prOpen || s.prCityScr || screen !== 'app' ? 28 : 96, hasToast: !!s.toast, toastWs: s.tLong ? 'normal' : 'nowrap', toastR: s.tLong ? 22 : 99, tkOk: s.tk === 'ok', tkDel: s.tk === 'del', tkRemove: s.tk === 'remove', tkDone: s.tk === 'done', tkLink: s.tk === 'link', tkShare: s.tk === 'share',
       tIconBg: { ok: 'var(--acc)', pray: 'var(--acc)', del: '#d9442f', remove: '#8a877e', done: 'var(--gold)', link: '#5b7f9e', share: '#5b7f9e' }[s.tk] || 'var(--acc)',
       hasUndo: !!(s.toast && this._undo), undo: () => { const u = this._undo; this._undo = null; clearTimeout(this._tt); this.set({ toast: '' }); if (u) u(); }, toast: s.toast || ''
     };

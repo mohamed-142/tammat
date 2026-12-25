@@ -1,7 +1,7 @@
 import './fonts.css';
 import './app.css';
 import { h, render } from 'preact';
-import { SAVED, cleanHabit, dayNum, isoToNum, numToIso } from './base.js';
+import { SAVED, cleanHabit, dayNum, isoToNum, keptDays, numToIso } from './base.js';
 import { isNative, isYearApp, leaveApp, load, locate, notifyAllowed, onBackButton, onMarked, save, saveFile, setBars, setPrivate, setReminders, takeMarks, unlock } from './platform.js';
 import { localNames } from './names.js';
 import { nearestPlace } from './places.js';
@@ -19,7 +19,7 @@ function persist(state) {
   if (saving) { again = true; return saving; }
   const data = {}; SAVED.forEach((k) => { if (state[k] !== undefined) data[k] = state[k]; });
   saving = save({ data: { v: 1, ...data }, bks: state.bks || [] }).then(() => { saving = null; if (again) { again = false; persist(app.state); } },
-    () => { saving = null; app.toast(app.L('تعذّر الحفظ. تأكد أن في هاتفك مساحة.', 'Couldn’t save. Check your phone has free space.'), 'del'); });
+    () => { saving = null; app.problem(app.L('تعذّر الحفظ. تأكد أن في هاتفك مساحة.', 'Couldn’t save. Check your phone has free space.'), 'del'); });
   return saving;
 }
 
@@ -30,9 +30,17 @@ function plan() {
   if (!app) return;
   const s = app.state, done = Object.keys(s.done || {}).filter((k) => s.done[k] && (k.startsWith(app.iso(0)) || k.startsWith(app.iso(-1))));
   setReminders(planReminders(app), done, { done: app.L('تمّت', 'Done'), later: app.L('بعد ساعة', 'In 1 hour'), channel: app.L('تذكير العادات', 'Habit reminders') }).catch((e) => console.error(e));
-  // the first habit with a reminder is the moment to ask for the phone's permission
-  const h = (s.habits || []).find((x) => x.remind && !x.forever);
-  if (h && s.npAsk && !s.npSh && s.screen === 'app' && s.edit == null && !s.lib && !s.fdM && !s.settings && !s.cnS) app.setState({ npSh: true, npId: h.id });
+  askSoon();
+}
+// The first habit with a reminder is the moment to ask for the phone's permission. While another sheet is open, or a hint
+// that can still be undone, it waits: closing those changes nothing that is saved, so no new plan would come to ask.
+let askTimer = 0;
+function askSoon() {
+  clearTimeout(askTimer);
+  const s = app.state, h = (s.habits || []).find((x) => x.remind && !x.forever);
+  if (!h || !s.npAsk || s.npSh) return;
+  if (s.screen !== 'app' || s.edit != null || s.lib || s.prWhere || s.prCityScr || s.settings || s.cnS || s.toast) askTimer = setTimeout(askSoon, 500);
+  else app.setState({ npSh: true, npId: h.id });
 }
 async function collectMarks() {
   const keys = await takeMarks();
@@ -71,9 +79,9 @@ async function readSaved() {
   if (!(data && data.onb) && await isYearApp) data = (await import('./sample.js')).sampleYear(new Date(), phoneLang());
   if (!data) return { bks: bks || [] };
   const today = numToIso(dayNum(new Date())), habits = (data.habits || []).map((x) => cleanHabit(x, today)).filter(Boolean), ids = new Set(habits.map((x) => x.id));
-  // the record of a deleted habit goes once the chance to undo has passed
+  // the record of a deleted habit goes once the chance to undo has passed; its days stay in the tree
   const keep = (o) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => ids.has(k.slice(k.indexOf(':') + 1))));
-  return { ...data, habits, done: keep(data.done), cnt: keep(data.cnt), bks: bks || [] };
+  return { ...data, habits, done: keep(data.done), cnt: keep(data.cnt), grown: keptDays(habits, data.done, data.grown), bks: bks || [] };
 }
 
 // Runs when the app opens or comes back: a new day, the weekly backup, the month letter, welcome back.
@@ -128,7 +136,7 @@ async function start(quick) {
   if (quick) saved.screen = saved.onb ? 'app' : 'welcome';
   render(null, document.getElementById('app'));
   render(h(Component, { saved, onLocked: askUnlock, onChange: persist, onLang: async () => { await persist(app.state); await saving; const st = app.state.settings; await start(true); if (st) app.setState({ settings: true }); }, attach: (c) => { app = c; if (!isNative) window.__app = c; } }), document.getElementById('app'));
-  if (failed) app.toast(app.L('تعذّر فتح بياناتك. أغلق التطبيق وافتحه من جديد.', 'Couldn’t open your data. Close the app and open it again.'), 'del');
+  if (failed) app.problem(app.L('تعذّر فتح بياناتك. أغلق التطبيق وافتحه من جديد.', 'Couldn’t open your data. Close the app and open it again.'), 'del');
   else { arrive(); onReturn(); }
   if (saved.appLock) setPrivate((hidden = true));
   if (saved.locked) askUnlock();
