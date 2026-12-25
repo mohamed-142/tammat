@@ -1,6 +1,6 @@
 // Tammat: the app's state, rules and view values. Screens are in app.html.
 // Ported from the approved mockups; "off" always means days from today (0 = today, -1 = yesterday).
-import { Base, SETTINGS, grownDays } from './base.js';
+import { Base, SETTINGS, grownDays, numText } from './base.js';
 import { findPlaces, nearestPlace, placeById } from './places.js';
 import { PRAYER, prayerMinutes, cityMinutes } from './prayer.js';
 import { askToNotify, canLock, isNative, locate, openNotifySettings, openUrl, saveFile, unlock } from './platform.js';
@@ -186,7 +186,7 @@ export class Component extends Base {
     this._tt = setTimeout(() => { this._undo = null; this.setState({ toast: '' }); }, undo || problem ? 4000 : 1600);
   }
   problem(msg, kind) { this.toast(msg, kind || 'remove', null, true); }
-  ar(n) { return Number(n).toLocaleString('ar-EG', { useGrouping: false }); }
+  ar(n) { return numText(n, 'ar'); }
 
   dwN(n) { return n === 1 ? 'يوم واحد' : n === 2 ? 'يومان' : n <= 10 ? this.ar(n) + ' أيام' : this.ar(n) + ' يومًا'; }
   dwA(n) { return n === 1 ? 'يومًا واحدًا' : n === 2 ? 'يومين' : n <= 10 ? this.ar(n) + ' أيام' : this.ar(n) + ' يومًا'; }

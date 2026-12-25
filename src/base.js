@@ -16,6 +16,19 @@ export function isoToNum(s) {
   return n;
 }
 
+// A number as text, in Arabic digits or Latin ones. One redraw writes hundreds of numbers, and toLocaleString takes most of the redraw's
+// time on a slow phone, so whole numbers use a table; anything else keeps the slow way.
+const ARABIC = '٠١٢٣٤٥٦٧٨٩';
+export function numText(v, lang) {
+  const n = Number(v);
+  if (!Number.isSafeInteger(n) || n < 0) return n.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-US', { useGrouping: false });
+  const s = String(n);
+  if (lang !== 'ar') return s;
+  let o = '';
+  for (let i = 0; i < s.length; i++) o += ARABIC[s.charCodeAt(i) - 48];
+  return o;
+}
+
 // What is written to the phone. Everything else in the state is only about the screen that is open.
 export const SAVED = ['onb', 'habits', 'done', 'cnt', 'grown', 'leafSeen', 'dayOrd', 'tg', 'mt', 'et', 'theme', 'acc', 'fsz', 'wkStart', 'lang', 'auto', 'pvM', 'pvY', 'pxSeen', 'fdP', 'dgClosed',
   'prCityId', 'prMethod', 'prAsr', 'prAdj', 'prSrc', 'prLocSet', 'lastOpen', 'ltSeen', 'npAsk', 'npDen', 'prAt', 'prTravel', 'prTrSkip', 'appLock'];
