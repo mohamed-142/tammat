@@ -47,7 +47,7 @@ P('fillL: Math.min(100 - eoi * 12.5, 50), fillW: Math.abs(50 - (100 - eoi * 12.5
 P('margin-bottom: 24px; direction: rtl">', 'margin-bottom: 24px">')
 
 # ---------- JS: numbers, time, dates ----------
-P("ar(n) { return Number(n).toLocaleString('ar-EG', { useGrouping: false }); }", "ar(n) { return Number(n).toLocaleString('en-US', { useGrouping: false }); }")
+P("ar(n) { return numText(n, 'ar'); }", "ar(n) { return numText(n, 'en'); }")
 P("(r.stkN === 2 ? 'يوم' : this.ar(r.stkN - 1))", "this.ar(r.stkN - 1)")
 P("dhTitle: gS(day),", "dhTitle: gS(day).replace(/^([A-Za-z]{3})[a-z]* (\\d+) ([A-Za-z]{3})[a-z]*$/, '$1 $2 $3'),")
 P("return h < 12 ? 'ص' : 'م';", "return h < 12 ? 'AM' : 'PM';")
